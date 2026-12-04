@@ -1,43 +1,48 @@
 
-USE CarrrDB;
-GO
+DECLARE @AssignmentID INT;
+DECLARE @StartDate DATE;
 
-CREATE TABLE RentalAgreements
+SELECT TOP 1
+    @AssignmentID = AssignmentID,
+    @StartDate = CAST(StartDateTime AS DATE)
+FROM DriverAssignments
+WHERE VehicleID = (
+    SELECT VehicleID
+    FROM Vehicles
+    WHERE ChassisNumber = '48289659'
+)
+AND EndDateTime IS NULL;
+
+IF @AssignmentID IS NULL
+BEGIN
+    THROW 50001, 'No active driver assignment found.', 1;
+END;
+
+IF NOT EXISTS
 (
-    AgreementID INT IDENTITY(1,1) PRIMARY KEY,
-
-    AssignmentID INT NOT NULL,
-
-    DailyRent DECIMAL(10,2) NOT NULL,
-
-    WeeklyOffDay NVARCHAR(10) NOT NULL,
-
-    StartDate DATE NOT NULL,
-    EndDate DATE NULL,
-
-    Notes NVARCHAR(250) NULL,
-
-    CONSTRAINT FK_RentalAgreements_Assignments
-        FOREIGN KEY (AssignmentID)
-        REFERENCES DriverAssignments(AssignmentID),
-
-    CONSTRAINT CK_RentalAgreements_DailyRent
-        CHECK (DailyRent > 0),
-
-    CONSTRAINT CK_RentalAgreements_Dates
-        CHECK (EndDate IS NULL OR EndDate >= StartDate),
-
-    CONSTRAINT CK_RentalAgreements_OffDay
-        CHECK (WeeklyOffDay IN
-        (
-            N'Saturday', N'Sunday', N'Monday',
-            N'Tuesday', N'Wednesday', N'Thursday',
-            N'Friday'
-        ))
-);
-GO
-
-CREATE UNIQUE INDEX UX_One_Active_RentalAgreement
-ON RentalAgreements(AssignmentID)
-WHERE EndDate IS NULL;
+    SELECT 1
+    FROM RentalAgreements
+    WHERE AssignmentID = @AssignmentID
+      AND EndDate IS NULL
+)
+BEGIN
+    INSERT INTO RentalAgreements
+    (
+        AssignmentID,
+        DailyRent,
+        WeeklyOffDay,
+        StartDate,
+        EndDate,
+        Notes
+    )
+    VALUES
+    (
+        @AssignmentID,
+        600,
+        N'Friday',
+        @StartDate,
+        NULL,
+        N'Tamer - Renault Logan 2013'
+    );
+END;
 GO
