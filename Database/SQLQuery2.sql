@@ -1,40 +1,28 @@
 USE CarrrDB;
 GO
 
--- تفاصيل الحقول وأنواعها
+-- هل الحقول تقبل NULL؟
 SELECT
     t.name AS TableName,
-    c.column_id,
     c.name AS ColumnName,
     TYPE_NAME(c.user_type_id) AS DataType,
-    c.max_length,
-    c.precision,
-    c.scale,
-    c.is_nullable,
-    c.is_identity
+    c.is_nullable AS IsNullable
 FROM sys.tables t
-JOIN sys.columns c
-    ON c.object_id = t.object_id
-WHERE t.name IN (
-    'RentalAgreements',
-    'VehicleDailyRecords',
-    'DriverPayments'
-)
-ORDER BY t.name, c.column_id;
+JOIN sys.columns c ON c.object_id = t.object_id
+WHERE
+    (t.name = 'RentalAgreements'
+     AND c.name IN ('DailyRent', 'WeeklyOffDay', 'StartDate', 'EndDate'))
+    OR
+    (t.name = 'DriverPayments'
+     AND c.name IN ('Amount', 'PaymentMethod', 'PaymentDateTime'));
 
--- نص شروط الجداول بالكامل
+-- عرض شروط الدفع وأيام الإجازة كاملة
 SELECT
     OBJECT_NAME(parent_object_id) AS TableName,
     name AS ConstraintName,
-    CAST(definition AS NVARCHAR(MAX)) AS FullRule
+    definition AS FullDefinition
 FROM sys.check_constraints
 WHERE parent_object_id IN (
     OBJECT_ID('dbo.RentalAgreements'),
-    OBJECT_ID('dbo.VehicleDailyRecords'),
     OBJECT_ID('dbo.DriverPayments')
 );
-
--- الاتفاق الحالي
-SELECT * FROM dbo.RentalAgreements;
-
--- طرق الدفع المسموح بها حاليًا ستظهر في شروط الجدول أعلاه
