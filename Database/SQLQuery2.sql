@@ -2,23 +2,46 @@
 USE CarrrDB;
 GO
 
+BEGIN TRANSACTION;
+
+INSERT INTO RentalAgreements
+(
+    AssignmentID,
+    DailyRent,
+    WeeklyOffDay,
+    StartDate,
+    EndDate,
+    Notes
+)
 SELECT
     A.AssignmentID,
-    D.FullName,
-    V.Brand,
-    V.Model,
-    A.StartDateTime,
-    A.EndDateTime,
-    RA.AgreementID,
-    RA.DailyRent,
-    RA.WeeklyOffDay
+    600.00,
+    N'Friday',
+    '2026-09-29',
+    NULL,
+    N'Initial rental agreement - Tamer'
 FROM DriverAssignments A
-JOIN Drivers D
+INNER JOIN Drivers D
     ON A.DriverID = D.DriverID
-JOIN Vehicles V
+INNER JOIN Vehicles V
     ON A.VehicleID = V.VehicleID
-LEFT JOIN RentalAgreements RA
-    ON A.AssignmentID = RA.AssignmentID
 WHERE V.ChassisNumber = '48289659'
-ORDER BY A.StartDateTime DESC;
+  AND D.LicenseNumber = 'PENDING-TAMER-001'
+  AND A.StartDateTime >= '2026-09-29'
+  AND A.StartDateTime < '2026-09-30'
+  AND A.EndDateTime IS NULL
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM RentalAgreements RA
+      WHERE RA.AssignmentID = A.AssignmentID
+  );
+
+IF @@ROWCOUNT = 1
+    COMMIT TRANSACTION;
+ELSE
+BEGIN
+    ROLLBACK TRANSACTION;
+    PRINT 'No agreement inserted. Check the assignment or existing agreement.';
+END;
 GO
