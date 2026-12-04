@@ -2,46 +2,34 @@
 USE CarrrDB;
 GO
 
-BEGIN TRANSACTION;
-
-INSERT INTO RentalAgreements
-(
-    AssignmentID,
-    DailyRent,
-    WeeklyOffDay,
-    StartDate,
-    EndDate,
-    Notes
-)
+-- Check existing daily records
 SELECT
-    A.AssignmentID,
-    600.00,
-    N'Friday',
-    '2026-09-29',
-    NULL,
-    N'Initial rental agreement - Tamer'
-FROM DriverAssignments A
-INNER JOIN Drivers D
-    ON A.DriverID = D.DriverID
-INNER JOIN Vehicles V
-    ON A.VehicleID = V.VehicleID
-WHERE V.ChassisNumber = '48289659'
-  AND D.LicenseNumber = 'PENDING-TAMER-001'
-  AND A.StartDateTime >= '2026-09-29'
-  AND A.StartDateTime < '2026-09-30'
-  AND A.EndDateTime IS NULL
-  AND NOT EXISTS
-  (
-      SELECT 1
-      FROM RentalAgreements RA
-      WHERE RA.AssignmentID = A.AssignmentID
-  );
+    COUNT(*) AS ExistingRecords,
+    MIN(RecordDate) AS FirstRecord,
+    MAX(RecordDate) AS LastRecord
+FROM VehicleDailyRecords;
+GO
 
-IF @@ROWCOUNT = 1
-    COMMIT TRANSACTION;
-ELSE
-BEGIN
-    ROLLBACK TRANSACTION;
-    PRINT 'No agreement inserted. Check the assignment or existing agreement.';
-END;
+-- Check allowed constraints on the table
+SELECT
+    name AS ConstraintName,
+    definition AS ConstraintDefinition
+FROM sys.check_constraints
+WHERE parent_object_id =
+    OBJECT_ID('dbo.VehicleDailyRecords');
+GO
+
+-- Check Tamer's agreement
+SELECT
+    RA.AgreementID,
+    RA.DailyRent,
+    RA.WeeklyOffDay,
+    RA.StartDate,
+    RA.EndDate
+FROM RentalAgreements RA
+JOIN DriverAssignments DA
+    ON RA.AssignmentID = DA.AssignmentID
+JOIN Drivers D
+    ON DA.DriverID = D.DriverID
+WHERE D.FullName = N'تامر';
 GO
