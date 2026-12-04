@@ -1,12 +1,5 @@
 
-USE CarrrDB;
-GO
-
-ALTER TABLE Vehicles
-DROP CONSTRAINT UQ_Vehicles_Owner;
-GO
-
-CREATE UNIQUE INDEX UX_Vehicles_OwnerID
-ON Vehicles(OwnerID)
-WHERE OwnerID IS NOT NULL;
+CREATE UNIQUE INDEX UX_One_Active_Driver_Per_Vehicle
+ON DriverAssignments(VehicleID)
+WHERE EndDateTime IS NULL;
 GO
