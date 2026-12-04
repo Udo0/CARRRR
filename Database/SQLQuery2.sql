@@ -2,37 +2,14 @@
 USE CarrrDB;
 GO
 
-CREATE TABLE DriverPayments
-(
-    PaymentID INT IDENTITY(1,1) PRIMARY KEY,
-
-    DriverID INT NOT NULL,
-
-    Amount DECIMAL(10,2) NOT NULL,
-
-    PaymentMethod NVARCHAR(20) NOT NULL,
-
-    PaymentDateTime DATETIME2 NOT NULL
-        DEFAULT SYSDATETIME(),
-
-    Notes NVARCHAR(250) NULL,
-
-    CreatedAt DATETIME2 NOT NULL
-        DEFAULT SYSDATETIME(),
-
-    CONSTRAINT FK_DriverPayments_Drivers
-        FOREIGN KEY (DriverID)
-        REFERENCES Drivers(DriverID),
-
-    CONSTRAINT CK_DriverPayments_Amount
-        CHECK (Amount > 0),
-
-    CONSTRAINT CK_DriverPayments_Method
-        CHECK (PaymentMethod IN
-        (
-            N'Cash',
-            N'InstaPay',
-            N'Mobile Wallet'
-        ))
-);
+UPDATE DA
+SET StartDateTime = '2026-09-29T00:00:00'
+FROM DriverAssignments DA
+INNER JOIN Drivers D
+    ON DA.DriverID = D.DriverID
+INNER JOIN Vehicles V
+    ON DA.VehicleID = V.VehicleID
+WHERE D.LicenseNumber = 'PENDING-TAMER-001'
+  AND V.ChassisNumber = '48289659'
+  AND DA.EndDateTime IS NULL;
 GO
