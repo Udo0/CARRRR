@@ -1,16 +1,26 @@
 
-USE CarrrDB;
-GO
-
-CREATE TABLE Drivers
+CREATE TABLE DriverAssignments
 (
-    DriverID INT IDENTITY(1,1) PRIMARY KEY,
-    FullName NVARCHAR(100) NOT NULL,
-    MobileNumber VARCHAR(20) NOT NULL,
-    NationalID VARCHAR(20) NULL,
-    Address NVARCHAR(250) NULL,
-    EmergencyContact VARCHAR(20) NULL,
-    LicenseNumber VARCHAR(50) NOT NULL,
-    LicenseExpiryDate DATE NOT NULL
+    AssignmentID INT IDENTITY(1,1) PRIMARY KEY,
+
+    VehicleID INT NOT NULL,
+    DriverID INT NOT NULL,
+
+    StartDateTime DATETIME2 NOT NULL,
+    EndDateTime DATETIME2 NULL,
+
+    CONSTRAINT FK_Assignments_Vehicles
+        FOREIGN KEY (VehicleID)
+        REFERENCES Vehicles(VehicleID),
+
+    CONSTRAINT FK_Assignments_Drivers
+        FOREIGN KEY (DriverID)
+        REFERENCES Drivers(DriverID),
+
+    CONSTRAINT CK_Assignment_Dates
+        CHECK (
+            EndDateTime IS NULL
+            OR EndDateTime >= StartDateTime
+        )
 );
 GO
