@@ -6,183 +6,119 @@ SET XACT_ABORT ON;
 BEGIN TRY
     BEGIN TRANSACTION;
 
-    -- تأكد أن تعديل جدول الأيام السابق تم بنجاح
-    IF COL_LENGTH('dbo.VehicleDailyRecords', 'RentDue') IS NULL
-       OR COL_LENGTH('dbo.VehicleDailyRecords', 'RentResponsibility') IS NULL
+    -- 1. Daily reserve rate history
+    IF OBJECT_ID('dbo.VehicleReserveRates', 'U') IS NULL
     BEGIN
-        THROW 52001,
-        'Daily records migration is not complete. Check the previous step first.',
-        1;
-    END;
-
-    --------------------------------------------------
-    -- 1. Main expenses table
-    --------------------------------------------------
-
-    IF OBJECT_ID('dbo.VehicleExpenses', 'U') IS NULL
-    BEGIN
-        CREATE TABLE dbo.VehicleExpenses
+        CREATE TABLE dbo.VehicleReserveRates
         (
-            ExpenseID INT IDENTITY(1,1) PRIMARY KEY,
+            ReserveRateID INT IDENTITY(1,1) PRIMARY KEY,
             VehicleID INT NOT NULL,
-            ExpenseDate DATE NOT NULL,
-            ExpenseCategory NVARCHAR(50) NOT NULL,
-            Description NVARCHAR(500) NULL,
-            TotalAmount DECIMAL(10,2) NOT NULL,
-            Notes NVARCHAR(500) NULL,
+            DailyReserveAmount DECIMAL(10,2) NOT NULL,
+            StartDate DATE NOT NULL,
+            EndDate DATE NULL,
 
             CreatedAt DATETIME2(7) NOT NULL
-                CONSTRAINT DF_VehicleExpenses_CreatedAt
+                CONSTRAINT DF_VehicleReserveRates_CreatedAt
                 DEFAULT SYSDATETIME(),
 
-            CONSTRAINT FK_VehicleExpenses_Vehicles
+            CONSTRAINT FK_VehicleReserveRates_Vehicles
                 FOREIGN KEY (VehicleID)
                 REFERENCES dbo.Vehicles(VehicleID),
 
-            CONSTRAINT CK_VehicleExpenses_TotalAmount
-                CHECK (TotalAmount > 0)
+            CONSTRAINT CK_VehicleReserveRates_Amount
+                CHECK (DailyReserveAmount >= 0),
+
+            CONSTRAINT CK_VehicleReserveRates_Dates
+                CHECK (EndDate IS NULL OR EndDate >= StartDate)
         );
     END;
 
-    --------------------------------------------------
-    -- 2. Who actually paid the expense?
-    --------------------------------------------------
-
-    IF OBJECT_ID('dbo.VehicleExpensePayments', 'U') IS NULL
+    -- 2. Reserve financial transactions
+    IF OBJECT_ID('dbo.VehicleReserveTransactions', 'U') IS NULL
     BEGIN
-        CREATE TABLE dbo.VehicleExpensePayments
+        CREATE TABLE dbo.VehicleReserveTransactions
         (
-            ExpensePaymentID INT IDENTITY(1,1) PRIMARY KEY,
-            ExpenseID INT NOT NULL,
-            PaymentDateTime DATETIME2(7) NOT NULL,
-            PaidByParty NVARCHAR(20) NOT NULL,
-            PaidByDriverID INT NULL,
-            PaidByOwnerID INT NULL,
+            ReserveTransactionID INT IDENTITY(1,1) PRIMARY KEY,
+            VehicleID INT NOT NULL,
+            TransactionDate DATE NOT NULL,
+            TransactionType NVARCHAR(20) NOT NULL,
             Amount DECIMAL(10,2) NOT NULL,
-            PaymentMethod NVARCHAR(40) NULL,
+            DailyRecordID INT NULL,
+            ExpenseID INT NULL,
             Notes NVARCHAR(500) NULL,
 
             CreatedAt DATETIME2(7) NOT NULL
-                CONSTRAINT DF_VehicleExpensePayments_CreatedAt
+                CONSTRAINT DF_VehicleReserveTransactions_CreatedAt
                 DEFAULT SYSDATETIME(),
 
-            CONSTRAINT FK_ExpensePayments_Expenses
+            CONSTRAINT FK_VehicleReserveTransactions_Vehicles
+                FOREIGN KEY (VehicleID)
+                REFERENCES dbo.Vehicles(VehicleID),
+
+            CONSTRAINT FK_VehicleReserveTransactions_DailyRecords
+                FOREIGN KEY (DailyRecordID)
+                REFERENCES dbo.VehicleDailyRecords(DailyRecordID),
+
+            CONSTRAINT FK_VehicleReserveTransactions_Expenses
                 FOREIGN KEY (ExpenseID)
                 REFERENCES dbo.VehicleExpenses(ExpenseID),
 
-            CONSTRAINT FK_ExpensePayments_Drivers
-                FOREIGN KEY (PaidByDriverID)
-                REFERENCES dbo.Drivers(DriverID),
-
-            CONSTRAINT FK_ExpensePayments_Owners
-                FOREIGN KEY (PaidByOwnerID)
-                REFERENCES dbo.Owners(OwnerID),
-
-            CONSTRAINT CK_ExpensePayments_Amount
+            CONSTRAINT CK_VehicleReserveTransactions_Amount
                 CHECK (Amount > 0),
 
-            CONSTRAINT CK_ExpensePayments_Payer
+            CONSTRAINT CK_VehicleReserveTransactions_Type
                 CHECK
                 (
-                    (PaidByParty = N'Company'
-                        AND PaidByDriverID IS NULL
-                        AND PaidByOwnerID IS NULL)
-
+                    (
+                        TransactionType = N'Contribution'
+                        AND DailyRecordID IS NOT NULL
+                        AND ExpenseID IS NULL
+                    )
                     OR
-
-                    (PaidByParty = N'Driver'
-                        AND PaidByDriverID IS NOT NULL
-                        AND PaidByOwnerID IS NULL)
-
-                    OR
-
-                    (PaidByParty = N'Vehicle Owner'
-                        AND PaidByDriverID IS NULL
-                        AND PaidByOwnerID IS NOT NULL)
-
-                    OR
-
-                    (PaidByParty = N'Unknown'
-                        AND PaidByDriverID IS NULL
-                        AND PaidByOwnerID IS NULL)
+                    (
+                        TransactionType = N'Withdrawal'
+                        AND DailyRecordID IS NULL
+                        AND ExpenseID IS NOT NULL
+                    )
                 )
         );
     END;
 
-    --------------------------------------------------
-    -- 3. Who is financially responsible?
-    --------------------------------------------------
-
-    IF OBJECT_ID('dbo.VehicleExpenseAllocations', 'U') IS NULL
+    -- منع إضافة احتياطي مرتين لنفس اليوم
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('dbo.VehicleReserveTransactions')
+          AND name = 'UX_Reserve_Contribution_Per_Day'
+    )
     BEGIN
-        CREATE TABLE dbo.VehicleExpenseAllocations
-        (
-            ExpenseAllocationID INT IDENTITY(1,1) PRIMARY KEY,
-            ExpenseID INT NOT NULL,
-            ResponsibleParty NVARCHAR(20) NOT NULL,
-            ResponsibleDriverID INT NULL,
-            ResponsibleOwnerID INT NULL,
-            Amount DECIMAL(10,2) NOT NULL,
-            Notes NVARCHAR(500) NULL,
+        CREATE UNIQUE INDEX UX_Reserve_Contribution_Per_Day
+        ON dbo.VehicleReserveTransactions(DailyRecordID)
+        WHERE TransactionType = N'Contribution';
+    END;
 
-            CreatedAt DATETIME2(7) NOT NULL
-                CONSTRAINT DF_VehicleExpenseAllocations_CreatedAt
-                DEFAULT SYSDATETIME(),
-
-            CONSTRAINT FK_ExpenseAllocations_Expenses
-                FOREIGN KEY (ExpenseID)
-                REFERENCES dbo.VehicleExpenses(ExpenseID),
-
-            CONSTRAINT FK_ExpenseAllocations_Drivers
-                FOREIGN KEY (ResponsibleDriverID)
-                REFERENCES dbo.Drivers(DriverID),
-
-            CONSTRAINT FK_ExpenseAllocations_Owners
-                FOREIGN KEY (ResponsibleOwnerID)
-                REFERENCES dbo.Owners(OwnerID),
-
-            CONSTRAINT CK_ExpenseAllocations_Amount
-                CHECK (Amount > 0),
-
-            CONSTRAINT CK_ExpenseAllocations_ResponsibleParty
-                CHECK
-                (
-                    (ResponsibleParty = N'Company'
-                        AND ResponsibleDriverID IS NULL
-                        AND ResponsibleOwnerID IS NULL)
-
-                    OR
-
-                    (ResponsibleParty = N'Driver'
-                        AND ResponsibleDriverID IS NOT NULL
-                        AND ResponsibleOwnerID IS NULL)
-
-                    OR
-
-                    (ResponsibleParty = N'Vehicle Owner'
-                        AND ResponsibleDriverID IS NULL
-                        AND ResponsibleOwnerID IS NOT NULL)
-
-                    OR
-
-                    (ResponsibleParty = N'Unknown'
-                        AND ResponsibleDriverID IS NULL
-                        AND ResponsibleOwnerID IS NULL)
-                )
-        );
+    -- تسريع مراجعة حركة احتياطي كل عربية
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('dbo.VehicleReserveTransactions')
+          AND name = 'IX_ReserveTransactions_Vehicle_Date'
+    )
+    BEGIN
+        CREATE INDEX IX_ReserveTransactions_Vehicle_Date
+        ON dbo.VehicleReserveTransactions(VehicleID, TransactionDate);
     END;
 
     COMMIT TRANSACTION;
 
-    PRINT 'Expense tables created successfully.';
+    PRINT 'Vehicle reserve tables created successfully.';
 
     SELECT name AS CreatedTable
     FROM sys.tables
     WHERE name IN
     (
-        'VehicleExpenses',
-        'VehicleExpensePayments',
-        'VehicleExpenseAllocations'
+        'VehicleReserveRates',
+        'VehicleReserveTransactions'
     )
     ORDER BY name;
 
