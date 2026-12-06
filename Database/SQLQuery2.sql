@@ -6,84 +6,185 @@ SET XACT_ABORT ON;
 BEGIN TRY
     BEGIN TRANSACTION;
 
-    -- حماية البيانات: إلغاء العملية لو فيه سجلات بالفعل
-    IF EXISTS (SELECT 1 FROM dbo.VehicleDailyRecords)
-        THROW 51001, 'Daily records exist. Migration cancelled.', 1;
-
-    -- 1. إزالة القيد القديم المرتبط بـ EarnedRent
-    IF EXISTS (
-        SELECT 1
-        FROM sys.check_constraints
-        WHERE parent_object_id = OBJECT_ID('dbo.VehicleDailyRecords')
-          AND name = 'CK_VehicleDailyRecords_Rent'
-    )
-    BEGIN
-        ALTER TABLE dbo.VehicleDailyRecords
-        DROP CONSTRAINT CK_VehicleDailyRecords_Rent;
-    END;
-
-    -- 2. تغيير اسم EarnedRent إلى RentDue
-    IF COL_LENGTH('dbo.VehicleDailyRecords', 'EarnedRent') IS NOT NULL
-       AND COL_LENGTH('dbo.VehicleDailyRecords', 'RentDue') IS NULL
-    BEGIN
-        EXEC sys.sp_rename
-            N'dbo.VehicleDailyRecords.EarnedRent',
-            N'RentDue',
-            N'COLUMN';
-    END;
-
+    -- تأكد أن تعديل جدول الأيام السابق تم بنجاح
     IF COL_LENGTH('dbo.VehicleDailyRecords', 'RentDue') IS NULL
-        THROW 51002, 'RentDue column was not found.', 1;
-
-    -- 3. إضافة قيد الإيجار المستحق
-    IF NOT EXISTS (
-        SELECT 1
-        FROM sys.check_constraints
-        WHERE parent_object_id = OBJECT_ID('dbo.VehicleDailyRecords')
-          AND name = 'CK_VehicleDailyRecords_RentDue'
-    )
+       OR COL_LENGTH('dbo.VehicleDailyRecords', 'RentResponsibility') IS NULL
     BEGIN
-        EXEC sys.sp_executesql N'
-            ALTER TABLE dbo.VehicleDailyRecords
-            ADD CONSTRAINT CK_VehicleDailyRecords_RentDue
-            CHECK (RentDue >= 0);
-        ';
+        THROW 52001,
+        'Daily records migration is not complete. Check the previous step first.',
+        1;
     END;
 
-    -- 4. إضافة المسؤول عن الإيجار
-    IF COL_LENGTH('dbo.VehicleDailyRecords', 'RentResponsibility') IS NULL
+    --------------------------------------------------
+    -- 1. Main expenses table
+    --------------------------------------------------
+
+    IF OBJECT_ID('dbo.VehicleExpenses', 'U') IS NULL
     BEGIN
-        ALTER TABLE dbo.VehicleDailyRecords
-        ADD RentResponsibility NVARCHAR(20) NOT NULL;
+        CREATE TABLE dbo.VehicleExpenses
+        (
+            ExpenseID INT IDENTITY(1,1) PRIMARY KEY,
+            VehicleID INT NOT NULL,
+            ExpenseDate DATE NOT NULL,
+            ExpenseCategory NVARCHAR(50) NOT NULL,
+            Description NVARCHAR(500) NULL,
+            TotalAmount DECIMAL(10,2) NOT NULL,
+            Notes NVARCHAR(500) NULL,
+
+            CreatedAt DATETIME2(7) NOT NULL
+                CONSTRAINT DF_VehicleExpenses_CreatedAt
+                DEFAULT SYSDATETIME(),
+
+            CONSTRAINT FK_VehicleExpenses_Vehicles
+                FOREIGN KEY (VehicleID)
+                REFERENCES dbo.Vehicles(VehicleID),
+
+            CONSTRAINT CK_VehicleExpenses_TotalAmount
+                CHECK (TotalAmount > 0)
+        );
     END;
 
-    -- 5. تحديد القيم المسموح بها
-    IF NOT EXISTS (
-        SELECT 1
-        FROM sys.check_constraints
-        WHERE parent_object_id = OBJECT_ID('dbo.VehicleDailyRecords')
-          AND name = 'CK_VehicleDailyRecords_RentResponsibility'
-    )
+    --------------------------------------------------
+    -- 2. Who actually paid the expense?
+    --------------------------------------------------
+
+    IF OBJECT_ID('dbo.VehicleExpensePayments', 'U') IS NULL
     BEGIN
-        EXEC sys.sp_executesql N'
-            ALTER TABLE dbo.VehicleDailyRecords
-            ADD CONSTRAINT CK_VehicleDailyRecords_RentResponsibility
-            CHECK (RentResponsibility IN (N''Driver'', N''Company''));
-        ';
+        CREATE TABLE dbo.VehicleExpensePayments
+        (
+            ExpensePaymentID INT IDENTITY(1,1) PRIMARY KEY,
+            ExpenseID INT NOT NULL,
+            PaymentDateTime DATETIME2(7) NOT NULL,
+            PaidByParty NVARCHAR(20) NOT NULL,
+            PaidByDriverID INT NULL,
+            PaidByOwnerID INT NULL,
+            Amount DECIMAL(10,2) NOT NULL,
+            PaymentMethod NVARCHAR(40) NULL,
+            Notes NVARCHAR(500) NULL,
+
+            CreatedAt DATETIME2(7) NOT NULL
+                CONSTRAINT DF_VehicleExpensePayments_CreatedAt
+                DEFAULT SYSDATETIME(),
+
+            CONSTRAINT FK_ExpensePayments_Expenses
+                FOREIGN KEY (ExpenseID)
+                REFERENCES dbo.VehicleExpenses(ExpenseID),
+
+            CONSTRAINT FK_ExpensePayments_Drivers
+                FOREIGN KEY (PaidByDriverID)
+                REFERENCES dbo.Drivers(DriverID),
+
+            CONSTRAINT FK_ExpensePayments_Owners
+                FOREIGN KEY (PaidByOwnerID)
+                REFERENCES dbo.Owners(OwnerID),
+
+            CONSTRAINT CK_ExpensePayments_Amount
+                CHECK (Amount > 0),
+
+            CONSTRAINT CK_ExpensePayments_Payer
+                CHECK
+                (
+                    (PaidByParty = N'Company'
+                        AND PaidByDriverID IS NULL
+                        AND PaidByOwnerID IS NULL)
+
+                    OR
+
+                    (PaidByParty = N'Driver'
+                        AND PaidByDriverID IS NOT NULL
+                        AND PaidByOwnerID IS NULL)
+
+                    OR
+
+                    (PaidByParty = N'Vehicle Owner'
+                        AND PaidByDriverID IS NULL
+                        AND PaidByOwnerID IS NOT NULL)
+
+                    OR
+
+                    (PaidByParty = N'Unknown'
+                        AND PaidByDriverID IS NULL
+                        AND PaidByOwnerID IS NULL)
+                )
+        );
+    END;
+
+    --------------------------------------------------
+    -- 3. Who is financially responsible?
+    --------------------------------------------------
+
+    IF OBJECT_ID('dbo.VehicleExpenseAllocations', 'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.VehicleExpenseAllocations
+        (
+            ExpenseAllocationID INT IDENTITY(1,1) PRIMARY KEY,
+            ExpenseID INT NOT NULL,
+            ResponsibleParty NVARCHAR(20) NOT NULL,
+            ResponsibleDriverID INT NULL,
+            ResponsibleOwnerID INT NULL,
+            Amount DECIMAL(10,2) NOT NULL,
+            Notes NVARCHAR(500) NULL,
+
+            CreatedAt DATETIME2(7) NOT NULL
+                CONSTRAINT DF_VehicleExpenseAllocations_CreatedAt
+                DEFAULT SYSDATETIME(),
+
+            CONSTRAINT FK_ExpenseAllocations_Expenses
+                FOREIGN KEY (ExpenseID)
+                REFERENCES dbo.VehicleExpenses(ExpenseID),
+
+            CONSTRAINT FK_ExpenseAllocations_Drivers
+                FOREIGN KEY (ResponsibleDriverID)
+                REFERENCES dbo.Drivers(DriverID),
+
+            CONSTRAINT FK_ExpenseAllocations_Owners
+                FOREIGN KEY (ResponsibleOwnerID)
+                REFERENCES dbo.Owners(OwnerID),
+
+            CONSTRAINT CK_ExpenseAllocations_Amount
+                CHECK (Amount > 0),
+
+            CONSTRAINT CK_ExpenseAllocations_ResponsibleParty
+                CHECK
+                (
+                    (ResponsibleParty = N'Company'
+                        AND ResponsibleDriverID IS NULL
+                        AND ResponsibleOwnerID IS NULL)
+
+                    OR
+
+                    (ResponsibleParty = N'Driver'
+                        AND ResponsibleDriverID IS NOT NULL
+                        AND ResponsibleOwnerID IS NULL)
+
+                    OR
+
+                    (ResponsibleParty = N'Vehicle Owner'
+                        AND ResponsibleDriverID IS NULL
+                        AND ResponsibleOwnerID IS NOT NULL)
+
+                    OR
+
+                    (ResponsibleParty = N'Unknown'
+                        AND ResponsibleDriverID IS NULL
+                        AND ResponsibleOwnerID IS NULL)
+                )
+        );
     END;
 
     COMMIT TRANSACTION;
 
-    PRINT 'Daily rent structure updated successfully.';
+    PRINT 'Expense tables created successfully.';
 
-    -- عرض الأعمدة الجديدة
-    SELECT
-        COLUMN_NAME,
-        DATA_TYPE,
-        IS_NULLABLE
-    FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_NAME = 'VehicleDailyRecords'
-    ORDER BY ORDINAL_POSITION;
+    SELECT name AS CreatedTable
+    FROM sys.tables
+    WHERE name IN
+    (
+        'VehicleExpenses',
+        'VehicleExpensePayments',
+        'VehicleExpenseAllocations'
+    )
+    ORDER BY name;
 
 END TRY
 BEGIN CATCH
