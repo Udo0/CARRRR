@@ -1,49 +1,27 @@
 USE CarrrDB;
 GO
 
--- 1. التأكد من وجود الجداول والـ View
-SELECT
-    name AS ObjectName,
-    type_desc AS ObjectType
-FROM sys.objects
-WHERE name IN (
-    'VehicleDailyRecords',
-    'DriverPayments',
-    'VehicleExpenses',
-    'VehicleExpensePayments',
-    'VehicleExpenseAllocations',
-    'VehicleReserveRates',
-    'VehicleReserveTransactions',
-    'DriverRefunds',
-    'vw_DriverBalances'
-)
-ORDER BY type_desc, name;
+SELECT DB_NAME() AS CurrentDatabase;
 
--- 2. مراجعة أعمدة التسجيل اليومي والدفعات
+-- Payment table columns
 SELECT
-    TABLE_NAME,
     COLUMN_NAME,
     DATA_TYPE,
     IS_NULLABLE
 FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_NAME IN (
-    'VehicleDailyRecords',
-    'DriverPayments'
-)
-ORDER BY TABLE_NAME, ORDINAL_POSITION;
+WHERE TABLE_NAME = 'DriverPayments'
+ORDER BY ORDINAL_POSITION;
 
--- 3. أعداد السجلات الحالية
-SELECT 'Daily Records' AS Item, COUNT(*) AS Total
-FROM dbo.VehicleDailyRecords
-UNION ALL
-SELECT 'Driver Payments', COUNT(*)
-FROM dbo.DriverPayments
-UNION ALL
-SELECT 'Expenses', COUNT(*)
-FROM dbo.VehicleExpenses
-UNION ALL
-SELECT 'Expense Payments', COUNT(*)
-FROM dbo.VehicleExpensePayments
-UNION ALL
-SELECT 'Expense Allocations', COUNT(*)
-FROM dbo.VehicleExpenseAllocations;
+-- Allowed payment methods
+SELECT
+    name AS ConstraintName,
+    definition AS AllowedPaymentMethods
+FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('dbo.DriverPayments');
+
+-- Daily record allowed statuses and responsibilities
+SELECT
+    name AS ConstraintName,
+    definition AS AllowedValues
+FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('dbo.VehicleDailyRecords');
