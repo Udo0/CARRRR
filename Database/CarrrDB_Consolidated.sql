@@ -1,17 +1,4 @@
-﻿/*
-    CarrrDB - Consolidated SQL Server Database Script
-    -------------------------------------------------
-    Purpose:
-      One-time installation of the CarrrDB schema and the project's
-      initial Renault Logan / Tamer records, plus the driver-balance view.
-
-    IMPORTANT:
-      - Run this script against a NEW/EMPTY CarrrDB database.
-      - It creates the database if it does not exist.
-      - It does not delete or overwrite existing tables or data.
-      - If you already have a populated/older CarrrDB, back it up first
-        and do not run this as a replacement/migration script.
-*/
+﻿
 
 USE master;
 GO
