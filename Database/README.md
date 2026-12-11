@@ -9,10 +9,12 @@ This folder contains the maintained SQL Server database baseline for Carrr.
 This is the **single starting script for a fresh development database**. It:
 
 1. Creates the `CarrrDB` database if it does not already exist.
-2. Creates the core owners, vehicles, drivers, assignments, agreements, daily records, payments, expenses, allocations, reserve, refund, and manual driver-ledger objects when they do not already exist.
-3. Creates the current non-unique owner lookup index, so one managed owner can be associated with multiple vehicles.
-4. Adds the project's explicitly marked development sample vehicle/driver and initial assignment/agreement where they are not already present.
-5. Creates `vw_DriverManualBalances` and runs completion/inspection queries.
+2. Creates the core owners, vehicles, drivers, assignments, agreements, daily records (including `RentDue` and `AmountPaid`), payments, expenses, allocations, reserve, refund, and manual driver-ledger objects when they do not already exist.
+3. Automatically reconciles each driver's daily rent shortfall into `DriverManualTransactions`; later edits post only the difference as a balancing ledger entry.
+4. Rejects daily collections greater than that day's `RentDue`.
+5. Creates the current non-unique owner lookup index, so one managed owner can be associated with multiple vehicles.
+6. Adds the project's explicitly marked development sample vehicle/driver and initial assignment/agreement where they are not already present.
+7. Creates `vw_DriverManualBalances` and runs completion/inspection queries.
 
 ### Run it
 
@@ -39,6 +41,19 @@ For validation without touching your existing `CarrrDB`, use
 This test copy creates and switches to `CarrrDB_Test`; it does not target `CarrrDB`.
 It is not a database reset script. If `CarrrDB_Test` already exists, existing objects
 may be skipped, so use a fresh test database for a clean-install test.
+
+## Daily rent collection rule
+
+`VehicleDailyRecords` stores one daily amount due and one total amount collected; payment method and installment breakdown are intentionally not part of this current workflow.
+
+- `RentDue` is prefilled from the active agreement by the application, but can be overridden for that date only. The agreement's `DailyRent` is not changed by a daily override.
+- `AmountPaid` stores the total actually collected for that date and cannot exceed `RentDue`.
+- A positive difference (`RentDue - AmountPaid`) is posted automatically to `DriverManualTransactions` as `DailyRentShortfall`.
+- If the daily record is edited later, the trigger posts only the difference needed to reconcile the original posting. It does not rewrite the old ledger rows.
+- Daily shortfall entries are linked to `DailyRecordID`; the balance view includes them automatically.
+- A driver-responsible daily record must reference an agreement linked to an assigned driver.
+
+Existing databases: back up first, then run `Migrations/002_Daily_Rent_Collection_And_Shortfall_Ledger.sql` against a test copy. Historical `AmountPaid` values are initialized to zero; the migration cannot infer collections that were never stored.
 
 ## Driver balance rule
 
@@ -88,6 +103,7 @@ Use the `archive` branch to inspect history, not as the current database source 
 - [ ] Verify all expected tables, keys, constraints, indexes, and the balance view.
 - [ ] Verify sample records and the initial agreement.
 - [ ] Test manual balance entries for both transaction types.
+- [ ] Run `Testing/Daily_Rent_Collection_Tests.sql` and confirm every assertion passes.
 - [ ] Confirm that existing-database upgrade steps are documented and tested.
 
 Static source review is not proof that a SQL script executes successfully. Runtime validation remains outstanding.
