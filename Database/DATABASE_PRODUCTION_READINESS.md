@@ -27,14 +27,14 @@ Do not connect the mobile application or real business records to this schema un
 
 ### P0 — Daily rent due is not reconciled with cash actually collected
 
-`VehicleDailyRecords` stores `RentDue` and `RentResponsibility`, but no actual collected amount or payment-method breakdown. `DriverPayments` is only linked to a driver, not to a daily record, vehicle, assignment, or agreement. This prevents reliable answers to:
+The main branch baseline stores `RentDue` and `RentResponsibility` but not actual daily collections. A separate feature branch now adds `AmountPaid`, a no-overpayment constraint, and automatic shortfall reconciliation to the driver ledger. The implementation is not yet runtime-verified or merged. Payment-method and installment breakdowns are intentionally excluded from the current agreed workflow. `DriverPayments` remains a separate legacy structure and must not be used to duplicate daily collections. This previously prevented reliable answers to:
 - How much was due for a particular vehicle/day?
 - How much was actually collected for that day?
 - Was it paid in cash, Instapay, or wallet?
 - Was it partially paid, paid in multiple installments, or overpaid?
 - Which agreement and vehicle does a payment settle?
 
-**Required decision:** define whether a daily rent obligation may have multiple payment transactions and whether one payment may settle multiple daily obligations. Prefer a transaction/allocation model if partial payments or multiple payment methods are allowed.
+**Agreed rule:** one total `AmountPaid` is recorded per vehicle/day; it cannot exceed that day's `RentDue`. The shortfall is posted automatically to the driver balance. A daily `RentDue` override applies only to that date and does not alter the agreement's base `DailyRent`. The feature branch adds a linked, correction-by-difference ledger trigger and test script. **Release condition:** execute the migration and test script on a disposable SQL Server database, then inspect results before merging.
 
 ### P0 — Managed-owner settlement and company profit are not represented
 
@@ -102,7 +102,7 @@ The main setup script inserts a sample vehicle and driver, plus agreements. It i
 - Whether one vehicle may have multiple drivers per day/shift in future; avoid a schema that blocks this if it is a near-term requirement.
 - Whether Friday off is per driver, per agreement, or changeable by date; how company-off, driver-off, and maintenance days differ.
 - How rent due is derived for Working Day, Off Day, and Maintenance Day; whether company responsibility means no driver liability.
-- How to store actual daily collection separately from rent due, and support Cash, Instapay, and Wallet.
+- Whether future versions need payment-method or multiple-installment detail; current scope records one total daily collection only.
 - Whether vehicle registration expiry and driver licence expiry require reminders and history.
 - How owner, driver, and company liabilities are represented for shared expenses.
 - Currency precision, timezone, date-only versus timestamp semantics, and business-day cutoffs.
