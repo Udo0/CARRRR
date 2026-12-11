@@ -566,14 +566,14 @@ GO
 
 /* =========================================================
    14. PROJECT INITIAL DATA
-   Renault Logan 2013 and temporary Tamer driver record.
+   Renault Logan 2013 and temporary Test Driver driver record.
    The values below are taken from the supplied project SQL.
    ========================================================= */
 
 IF NOT EXISTS
 (
     SELECT 1 FROM dbo.Vehicles
-    WHERE ChassisNumber = '48289659'
+    WHERE ChassisNumber = 'TEST-CHASSIS-001'
 )
 BEGIN
     INSERT INTO dbo.Vehicles
@@ -583,8 +583,8 @@ BEGIN
     )
     VALUES
     (
-        N'Renault', N'Logan', 2013, '48289659', '27857',
-        N'ا ط ن ٢٦٨٧', '2027-02-20', 'Company-Owned', NULL
+        N'Renault', N'Logan', 2013, 'TEST-CHASSIS-001', 'TEST-ENGINE-001',
+        N'TEST-001', '2027-02-20', 'Company-Owned', NULL
     );
 END;
 GO
@@ -592,7 +592,7 @@ GO
 IF NOT EXISTS
 (
     SELECT 1 FROM dbo.Drivers
-    WHERE LicenseNumber = 'PENDING-TAMER-001'
+    WHERE LicenseNumber = 'TEST-DRIVER-001'
 )
 BEGIN
     INSERT INTO dbo.Drivers
@@ -602,8 +602,8 @@ BEGIN
     )
     VALUES
     (
-        N'تامر', 'PENDING', NULL, NULL,
-        NULL, 'PENDING-TAMER-001', NULL
+        N'Test Driver', 'PENDING', NULL, NULL,
+        NULL, 'TEST-DRIVER-001', NULL
     );
 END;
 GO
@@ -615,11 +615,11 @@ DECLARE @InitialAssignmentID INT;
 
 SELECT @InitialVehicleID = VehicleID
 FROM dbo.Vehicles
-WHERE ChassisNumber = '48289659';
+WHERE ChassisNumber = 'TEST-CHASSIS-001';
 
 SELECT @InitialDriverID = DriverID
 FROM dbo.Drivers
-WHERE LicenseNumber = 'PENDING-TAMER-001';
+WHERE LicenseNumber = 'TEST-DRIVER-001';
 
 IF @InitialVehicleID IS NOT NULL AND @InitialDriverID IS NOT NULL
 BEGIN
@@ -667,7 +667,7 @@ BEGIN
             VALUES
                 (@InitialAssignmentID, 700.00, N'Not Fixed',
                  '2026-09-29', '2026-10-06',
-                 N'Initial agreement - Tamer - Renault Logan 2013');
+                 N'Initial agreement - Test Driver - Renault Logan 2013');
         END;
 
         IF NOT EXISTS
@@ -798,7 +798,7 @@ LEFT JOIN dbo.DriverAssignments AS DA
    AND DA.EndDateTime IS NULL
 LEFT JOIN dbo.Drivers AS D
     ON D.DriverID = DA.DriverID
-WHERE V.ChassisNumber = '48289659';
+WHERE V.ChassisNumber = 'TEST-CHASSIS-001';
 
 SELECT
     RA.AgreementID,
@@ -813,7 +813,7 @@ INNER JOIN dbo.DriverAssignments AS DA
     ON DA.AssignmentID = RA.AssignmentID
 INNER JOIN dbo.Vehicles AS V
     ON V.VehicleID = DA.VehicleID
-WHERE V.ChassisNumber = '48289659'
+WHERE V.ChassisNumber = 'TEST-CHASSIS-001'
 ORDER BY RA.StartDate;
 
 -- Legacy automatically-derived balance view is intentionally not queried here.
@@ -1072,3 +1072,272 @@ COMMIT TRANSACTION;
 GO
 
 PRINT 'Migration 002 completed. Verify the test cases before application use.';
+
+-- Migration 003: protect the driver ledger. Run in the intended Carrr database.
+IF DB_NAME() NOT IN (N'CarrrDB', N'CarrrDB_Test')
+    THROW 51010, 'Unexpected database.', 1;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_DriverManualTransactions_ProtectLedger
+ON dbo.DriverManualTransactions
+AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted)
+        THROW 51011, 'Ledger entries are immutable; use a correcting entry.', 1;
+    IF EXISTS (SELECT 1 FROM inserted WHERE SourceType IS NOT NULL OR SourceDailyRecordID IS NOT NULL)
+       AND TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.trg_VehicleDailyRecords_ReconcileRentShortfall'), 'AFTER', 'DML') = 0
+        THROW 51012, 'Automatic ledger entries must originate from daily reconciliation.', 1;
+END;
+GO
+
+-- Migration 004: expense amount integrity; no automatic driver debt.
+IF DB_NAME() NOT IN (N'CarrrDB',N'CarrrDB_Test')
+    THROW 51020, 'Unexpected database.', 1;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_ExpensePayments_ValidateTotal
+ON dbo.VehicleExpensePayments AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Lock decimal(10,2);
+    SELECT @Lock=e.TotalAmount FROM dbo.VehicleExpenses e WITH (UPDLOCK,HOLDLOCK)
+    JOIN (SELECT ExpenseID FROM inserted UNION SELECT ExpenseID FROM deleted) a ON a.ExpenseID=e.ExpenseID;
+    IF EXISTS (
+        SELECT 1 FROM dbo.VehicleExpenses e
+        JOIN (SELECT ExpenseID FROM inserted UNION SELECT ExpenseID FROM deleted) a ON a.ExpenseID=e.ExpenseID
+        WHERE (SELECT SUM(p.Amount) FROM dbo.VehicleExpensePayments p WHERE p.ExpenseID=e.ExpenseID)>e.TotalAmount
+    ) THROW 51021, 'Expense payments exceed total expense.', 1;
+END;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_ExpenseAllocations_ValidateTotal
+ON dbo.VehicleExpenseAllocations AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Lock decimal(10,2);
+    SELECT @Lock=e.TotalAmount FROM dbo.VehicleExpenses e WITH (UPDLOCK,HOLDLOCK)
+    JOIN (SELECT ExpenseID FROM inserted UNION SELECT ExpenseID FROM deleted) a ON a.ExpenseID=e.ExpenseID;
+    IF EXISTS (
+        SELECT 1 FROM dbo.VehicleExpenses e
+        JOIN (SELECT ExpenseID FROM inserted UNION SELECT ExpenseID FROM deleted) a ON a.ExpenseID=e.ExpenseID
+        WHERE (SELECT SUM(p.Amount) FROM dbo.VehicleExpenseAllocations p WHERE p.ExpenseID=e.ExpenseID)>e.TotalAmount
+    ) THROW 51022, 'Expense allocations exceed total expense.', 1;
+END;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_VehicleExpenses_ProtectTotal
+ON dbo.VehicleExpenses AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted e
+        WHERE (SELECT SUM(p.Amount) FROM dbo.VehicleExpensePayments p WHERE p.ExpenseID=e.ExpenseID)>e.TotalAmount
+           OR (SELECT SUM(p.Amount) FROM dbo.VehicleExpenseAllocations p WHERE p.ExpenseID=e.ExpenseID)>e.TotalAmount
+    ) THROW 51023, 'Expense total cannot be below recorded payments or allocations.', 1;
+END;
+GO
+
+-- Migration 005: attendance and cash-basis reporting foundation.
+IF DB_NAME() NOT IN (N'CarrrDB',N'CarrrDB_Test')
+    THROW 51030, 'Unexpected database.', 1;
+GO
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+ALTER TABLE dbo.VehicleDailyRecords DROP CONSTRAINT CK_VehicleDailyRecords_Status;
+ALTER TABLE dbo.VehicleDailyRecords WITH CHECK ADD CONSTRAINT CK_VehicleDailyRecords_Status
+CHECK (DayStatus IN (N'Working Day',N'Maintenance Day',N'Off Day',N'Absent'));
+COMMIT;
+GO
+CREATE OR ALTER VIEW dbo.vw_DailyVehiclePerformance AS
+SELECT r.DailyRecordID,r.VehicleID,a.DriverID,r.AgreementID,r.RecordDate,r.DayStatus,
+r.RentResponsibility,r.RentDue,r.AmountPaid,
+CASE WHEN r.RentResponsibility=N'Driver' THEN r.RentDue-r.AmountPaid ELSE 0 END AS DriverRentShortfall,
+CASE WHEN r.DayStatus=N'Working Day' THEN 1 ELSE 0 END AS WorkedDay,
+CASE WHEN r.DayStatus=N'Absent' THEN 1 ELSE 0 END AS AbsentDay,
+CASE WHEN r.DayStatus=N'Off Day' THEN 1 ELSE 0 END AS OffDay,
+CASE WHEN r.DayStatus=N'Maintenance Day' THEN 1 ELSE 0 END AS MaintenanceDay,
+DATEADD(day,-((DATEDIFF(day,CONVERT(date,'19000106'),r.RecordDate)%7+7)%7),r.RecordDate) AS WeekStart,
+DATEFROMPARTS(YEAR(r.RecordDate),MONTH(r.RecordDate),1) AS MonthStart
+FROM dbo.VehicleDailyRecords r
+LEFT JOIN dbo.RentalAgreements g ON g.AgreementID=r.AgreementID
+LEFT JOIN dbo.DriverAssignments a ON a.AssignmentID=g.AssignmentID;
+GO
+CREATE OR ALTER VIEW dbo.vw_WeeklyDriverPerformance AS
+SELECT DriverID,WeekStart,COUNT(*) AS RecordedVehicleDays,SUM(WorkedDay) AS WorkedVehicleDays,
+SUM(AbsentDay) AS AbsentVehicleDays,SUM(OffDay) AS OffVehicleDays,SUM(MaintenanceDay) AS MaintenanceVehicleDays,
+SUM(RentDue) AS RentDue,SUM(AmountPaid) AS AmountPaid,SUM(DriverRentShortfall) AS DriverRentShortfall
+FROM dbo.vw_DailyVehiclePerformance WHERE DriverID IS NOT NULL GROUP BY DriverID,WeekStart;
+GO
+CREATE OR ALTER VIEW dbo.vw_MonthlyDriverPerformance AS
+SELECT DriverID,MonthStart,COUNT(*) AS RecordedVehicleDays,SUM(WorkedDay) AS WorkedVehicleDays,
+SUM(AbsentDay) AS AbsentVehicleDays,SUM(OffDay) AS OffVehicleDays,SUM(MaintenanceDay) AS MaintenanceVehicleDays,
+SUM(RentDue) AS RentDue,SUM(AmountPaid) AS AmountPaid,SUM(DriverRentShortfall) AS DriverRentShortfall
+FROM dbo.vw_DailyVehiclePerformance WHERE DriverID IS NOT NULL GROUP BY DriverID,MonthStart;
+GO
+CREATE OR ALTER VIEW dbo.vw_VehicleMaintenanceHistory AS
+SELECT e.ExpenseID,e.VehicleID,e.ExpenseDate,e.Description,e.TotalAmount,
+COALESCE(p.TotalPaid,0) AS TotalPaid,COALESCE(p.CompanyPaid,0) AS CompanyPaid,
+e.TotalAmount-COALESCE(p.TotalPaid,0) AS UnpaidAmount
+FROM dbo.VehicleExpenses e
+OUTER APPLY (SELECT SUM(Amount) AS TotalPaid,SUM(CASE WHEN PaidByParty=N'Company' THEN Amount ELSE 0 END) AS CompanyPaid FROM dbo.VehicleExpensePayments WHERE ExpenseID=e.ExpenseID) p
+WHERE e.ExpenseCategory=N'Maintenance';
+GO
+CREATE OR ALTER VIEW dbo.vw_MonthlyVehicleExpenses AS
+SELECT e.VehicleID,DATEFROMPARTS(YEAR(p.PaymentDateTime),MONTH(p.PaymentDateTime),1) AS MonthStart,
+SUM(p.Amount) AS TotalPaid,
+SUM(CASE WHEN p.PaidByParty=N'Company' THEN p.Amount ELSE 0 END) AS CompanyPaid,
+SUM(CASE WHEN e.ExpenseCategory=N'Maintenance' THEN p.Amount ELSE 0 END) AS MaintenancePaid,
+SUM(CASE WHEN e.ExpenseCategory=N'Maintenance' AND p.PaidByParty=N'Company' THEN p.Amount ELSE 0 END) AS CompanyMaintenancePaid
+FROM dbo.VehicleExpenses e JOIN dbo.VehicleExpensePayments p ON p.ExpenseID=e.ExpenseID
+GROUP BY e.VehicleID,DATEFROMPARTS(YEAR(p.PaymentDateTime),MONTH(p.PaymentDateTime),1);
+GO
+
+GO
+-- Migration 006: dashboard reporting. Apply after 005.
+CREATE OR ALTER VIEW dbo.vw_MonthlyVehicleFinancials AS
+WITH Rent AS (
+ SELECT VehicleID,MonthStart,SUM(RentDue) RentDue,SUM(AmountPaid) AmountPaid,
+ SUM(DriverRentShortfall) DriverRentShortfall
+ FROM dbo.vw_DailyVehiclePerformance GROUP BY VehicleID,MonthStart
+), KeysByMonth AS (
+ SELECT VehicleID,MonthStart FROM Rent
+ UNION SELECT VehicleID,MonthStart FROM dbo.vw_MonthlyVehicleExpenses
+)
+SELECT k.VehicleID,k.MonthStart,COALESCE(r.RentDue,0) RentDue,
+ COALESCE(r.AmountPaid,0) AmountPaid,COALESCE(r.DriverRentShortfall,0) DriverRentShortfall,
+ COALESCE(e.TotalPaid,0) TotalExpensePaid,COALESCE(e.CompanyPaid,0) CompanyExpensePaid,
+ COALESCE(e.MaintenancePaid,0) MaintenancePaid,COALESCE(e.CompanyMaintenancePaid,0) CompanyMaintenancePaid,
+ COALESCE(r.AmountPaid,0)-COALESCE(e.CompanyPaid,0) NetRentAfterCompanyExpenses,
+ CAST(100.0* r.AmountPaid/NULLIF(r.RentDue,0) AS decimal(9,2)) CollectionRate
+FROM KeysByMonth k LEFT JOIN Rent r ON r.VehicleID=k.VehicleID AND r.MonthStart=k.MonthStart
+LEFT JOIN dbo.vw_MonthlyVehicleExpenses e ON e.VehicleID=k.VehicleID AND e.MonthStart=k.MonthStart;
+GO
+CREATE OR ALTER VIEW dbo.vw_FleetDashboard AS
+SELECT MonthStart,SUM(RentDue) RentDue,SUM(AmountPaid) AmountPaid,
+ SUM(DriverRentShortfall) DriverRentShortfall,SUM(CompanyExpensePaid) CompanyExpensePaid,
+ SUM(MaintenancePaid) MaintenancePaid,SUM(CompanyMaintenancePaid) CompanyMaintenancePaid,
+ SUM(NetRentAfterCompanyExpenses) NetRentAfterCompanyExpenses,
+ CAST(100.0*SUM(AmountPaid)/NULLIF(SUM(RentDue),0) AS decimal(9,2)) CollectionRate
+FROM dbo.vw_MonthlyVehicleFinancials GROUP BY MonthStart;
+GO
+-- Recorded-day KPIs only; missing days and schedule targets require calendar coverage.
+CREATE OR ALTER VIEW dbo.vw_WeeklyDriverKPIs AS
+SELECT *,CAST(100.0*AmountPaid/NULLIF(RentDue,0) AS decimal(9,2)) CollectionRate,
+ CAST(100.0*WorkedVehicleDays/NULLIF(WorkedVehicleDays+AbsentVehicleDays,0) AS decimal(9,2)) RecordedAttendanceRate
+FROM dbo.vw_WeeklyDriverPerformance;
+GO
+CREATE OR ALTER VIEW dbo.vw_MonthlyDriverKPIs AS
+SELECT *,CAST(100.0*AmountPaid/NULLIF(RentDue,0) AS decimal(9,2)) CollectionRate,
+ CAST(100.0*WorkedVehicleDays/NULLIF(WorkedVehicleDays+AbsentVehicleDays,0) AS decimal(9,2)) RecordedAttendanceRate
+FROM dbo.vw_MonthlyDriverPerformance;
+GO
+
+GO
+-- Migration 007: calendar coverage through an explicit reporting date.
+-- Fixed off days follow the agreement; flexible weeks reserve one off day
+-- per seven covered days (partial weeks provisionally count all covered days).
+CREATE OR ALTER FUNCTION dbo.fn_DriverAttendance(@From date,@Through date)
+RETURNS TABLE
+AS RETURN
+(
+ WITH Days AS (
+ SELECT DATEADD(day,CONVERT(int,value),@From) AS RecordDate
+ FROM GENERATE_SERIES(0,CASE WHEN @Through>=@From THEN DATEDIFF(day,@From,@Through) ELSE -1 END,1)
+ ), Coverage AS (
+ SELECT a.DriverID,a.VehicleID,g.AgreementID,d.RecordDate,g.WeeklyOffDay,
+ DATEADD(day,-((DATEDIFF(day,CONVERT(date,'19000106'),d.RecordDate)%7+7)%7),d.RecordDate) WeekStart,
+ CASE ((DATEDIFF(day,CONVERT(date,'19000101'),d.RecordDate)%7+7)%7)
+ WHEN 0 THEN N'Monday' WHEN 1 THEN N'Tuesday' WHEN 2 THEN N'Wednesday'
+ WHEN 3 THEN N'Thursday' WHEN 4 THEN N'Friday' WHEN 5 THEN N'Saturday' ELSE N'Sunday' END DayName
+ FROM Days d JOIN dbo.RentalAgreements g ON d.RecordDate>=g.StartDate AND (g.EndDate IS NULL OR d.RecordDate<=g.EndDate)
+ JOIN dbo.DriverAssignments a ON a.AssignmentID=g.AssignmentID AND d.RecordDate>=CONVERT(date,a.StartDateTime)
+ AND (a.EndDateTime IS NULL OR d.RecordDate<=CONVERT(date,a.EndDateTime))
+ )
+ SELECT c.DriverID,c.VehicleID,c.AgreementID,c.RecordDate,c.WeekStart,c.WeeklyOffDay,
+ COALESCE(r.DayStatus,N'Not Recorded') DayStatus,
+ CASE WHEN c.WeeklyOffDay=N'Not Fixed' THEN NULL WHEN c.WeeklyOffDay=c.DayName THEN 0 ELSE 1 END ScheduledWorkingDay,
+ CASE WHEN r.DailyRecordID IS NULL THEN 1 ELSE 0 END MissingDay,
+ CASE WHEN r.DayStatus=N'Working Day' THEN 1 ELSE 0 END WorkedDay
+ FROM Coverage c LEFT JOIN dbo.VehicleDailyRecords r ON r.VehicleID=c.VehicleID AND r.AgreementID=c.AgreementID AND r.RecordDate=c.RecordDate
+);
+GO
+CREATE OR ALTER FUNCTION dbo.fn_WeeklyAttendanceKPIs(@From date,@Through date)
+RETURNS TABLE
+AS RETURN
+(
+ WITH W AS (
+ SELECT DriverID,VehicleID,WeekStart,COUNT(*) CoveredDays,SUM(WorkedDay) WorkedDays,SUM(MissingDay) NotRecordedDays,
+ SUM(CASE WHEN DayStatus=N'Absent' THEN 1 ELSE 0 END) AbsentDays,
+ SUM(CASE WHEN DayStatus=N'Off Day' THEN 1 ELSE 0 END) OffDays,
+ SUM(CASE WHEN DayStatus=N'Maintenance Day' THEN 1 ELSE 0 END) MaintenanceDays,
+ SUM(COALESCE(ScheduledWorkingDay,0)) FixedTarget,
+ SUM(CASE WHEN ScheduledWorkingDay IS NULL THEN 1 ELSE 0 END) FlexibleDays
+ FROM dbo.fn_DriverAttendance(@From,@Through) GROUP BY DriverID,VehicleID,WeekStart
+ ), T AS (
+ SELECT *,FixedTarget+FlexibleDays-(FlexibleDays/7) ExpectedWorkingDays FROM W
+ )
+ SELECT *,CAST(100.0*WorkedDays/NULLIF(ExpectedWorkingDays,0) AS decimal(9,2)) TargetCompletionRate FROM T
+);
+GO
+
+PRINT 'Carrr V1 reporting setup completed; run release tests.';
+GO
+
+-- Migration 008: V1 daily-granularity overlap protection.
+-- Existing overlaps must be resolved before installation.
+IF EXISTS (SELECT 1 FROM dbo.DriverAssignments a JOIN dbo.DriverAssignments b ON a.VehicleID=b.VehicleID AND a.AssignmentID<b.AssignmentID WHERE CONVERT(date,a.StartDateTime)<=COALESCE(CONVERT(date,b.EndDateTime),'99991231') AND CONVERT(date,b.StartDateTime)<=COALESCE(CONVERT(date,a.EndDateTime),'99991231'))
+ THROW 51040,'Existing vehicle assignment overlap.',1;
+IF EXISTS (SELECT 1 FROM dbo.RentalAgreements a JOIN dbo.RentalAgreements b ON a.AssignmentID=b.AssignmentID AND a.AgreementID<b.AgreementID WHERE a.StartDate<=COALESCE(b.EndDate,'99991231') AND b.StartDate<=COALESCE(a.EndDate,'99991231'))
+ THROW 51041,'Existing agreement overlap.',1;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_DriverAssignments_NoOverlap ON dbo.DriverAssignments AFTER INSERT,UPDATE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @Lock int;
+ SELECT @Lock=v.VehicleID FROM dbo.Vehicles v WITH(UPDLOCK,HOLDLOCK) JOIN (SELECT VehicleID FROM inserted UNION SELECT VehicleID FROM deleted) i ON i.VehicleID=v.VehicleID;
+ IF EXISTS (SELECT 1 FROM inserted a JOIN dbo.DriverAssignments b WITH(UPDLOCK,HOLDLOCK) ON a.VehicleID=b.VehicleID AND a.AssignmentID<>b.AssignmentID WHERE CONVERT(date,a.StartDateTime)<=COALESCE(CONVERT(date,b.EndDateTime),'99991231') AND CONVERT(date,b.StartDateTime)<=COALESCE(CONVERT(date,a.EndDateTime),'99991231'))
+ THROW 51040,'Vehicle assignment dates overlap.',1;
+END;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_RentalAgreements_NoOverlap ON dbo.RentalAgreements AFTER INSERT,UPDATE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @Lock int;
+ SELECT @Lock=a.AssignmentID FROM dbo.DriverAssignments a WITH(UPDLOCK,HOLDLOCK) JOIN (SELECT AssignmentID FROM inserted UNION SELECT AssignmentID FROM deleted) i ON i.AssignmentID=a.AssignmentID;
+ IF EXISTS (SELECT 1 FROM inserted a JOIN dbo.RentalAgreements b WITH(UPDLOCK,HOLDLOCK) ON a.AssignmentID=b.AssignmentID AND a.AgreementID<>b.AgreementID WHERE a.StartDate<=COALESCE(b.EndDate,'99991231') AND b.StartDate<=COALESCE(a.EndDate,'99991231'))
+ THROW 51041,'Rental agreement dates overlap.',1;
+END;
+GO
+
+GO
+-- Migration 009: least-privilege application role; no login or credentials.
+IF DATABASE_PRINCIPAL_ID(N'CarrrAppRole') IS NULL CREATE ROLE CarrrAppRole AUTHORIZATION dbo;
+GO
+GRANT SELECT ON dbo.Vehicles TO CarrrAppRole;
+GRANT SELECT ON dbo.Drivers TO CarrrAppRole;
+GRANT SELECT ON dbo.DriverAssignments TO CarrrAppRole;
+GRANT SELECT ON dbo.RentalAgreements TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleDailyRecords TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleExpenses TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleExpensePayments TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleExpenseAllocations TO CarrrAppRole;
+GRANT SELECT,INSERT ON dbo.DriverManualTransactions TO CarrrAppRole;
+DENY UPDATE,DELETE ON dbo.DriverManualTransactions TO CarrrAppRole;
+DENY DELETE ON dbo.VehicleDailyRecords TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_DriverManualBalances TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_DailyVehiclePerformance TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_WeeklyDriverKPIs TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_MonthlyDriverKPIs TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_VehicleMaintenanceHistory TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_MonthlyVehicleExpenses TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_MonthlyVehicleFinancials TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_FleetDashboard TO CarrrAppRole;
+GRANT SELECT ON dbo.fn_DriverAttendance TO CarrrAppRole;
+GRANT SELECT ON dbo.fn_WeeklyAttendanceKPIs TO CarrrAppRole;
+GO
+-- Provision a dedicated database user separately; never grant db_owner.
+-- Master data writes remain administrator-only until API workflows are designed.
+
+PRINT 'Carrr V1 setup through migration 009 completed.';
+GO
