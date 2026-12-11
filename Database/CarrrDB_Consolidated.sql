@@ -75,19 +75,18 @@ BEGIN
 END;
 GO
 
-/* A filtered unique index allows many company-owned vehicles (NULL OwnerID)
-   while limiting each managed owner to one vehicle. */
+/* One owner may manage multiple vehicles.
+   Keep a NON-UNIQUE index for owner-to-vehicle lookups. */
 IF NOT EXISTS
 (
     SELECT 1
     FROM sys.indexes
     WHERE object_id = OBJECT_ID(N'dbo.Vehicles')
-      AND name = N'UX_Vehicles_OwnerID'
+      AND name = N'IX_Vehicles_OwnerID'
 )
 BEGIN
-    CREATE UNIQUE INDEX UX_Vehicles_OwnerID
-        ON dbo.Vehicles(OwnerID)
-        WHERE OwnerID IS NOT NULL;
+    CREATE INDEX IX_Vehicles_OwnerID
+        ON dbo.Vehicles(OwnerID);
 END;
 GO
 
