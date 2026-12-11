@@ -25,6 +25,21 @@ This is the **single starting script for a fresh development database**. It:
 
 The script is designed as the fresh-database baseline. It is not a production deployment procedure and has not yet been executed against SQL Server as part of this repository cleanup.
 
+## Safe test run
+
+For validation without touching your existing `CarrrDB`, use
+`Testing/CarrrDB_Test_Setup.sql`.
+
+1. Download and open that test script in SSMS.
+2. Confirm the first database-creation section says `CarrrDB_Test`.
+3. Execute the complete test script on your local SQL Server.
+4. In Object Explorer, refresh **Databases** and confirm `CarrrDB_Test` was created.
+5. Review the Messages and Results tabs for execution errors and the expected tables/views.
+
+This test copy creates and switches to `CarrrDB_Test`; it does not target `CarrrDB`.
+It is not a database reset script. If `CarrrDB_Test` already exists, existing objects
+may be skipped, so use a fresh test database for a clean-install test.
+
 ## Driver balance rule
 
 The current setup includes `DriverManualTransactions` and `vw_DriverManualBalances`.
