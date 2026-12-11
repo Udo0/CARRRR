@@ -235,6 +235,8 @@ BEGIN
         DayStatus NVARCHAR(20) NOT NULL,
         RentDue DECIMAL(10,2) NOT NULL
             CONSTRAINT DF_VehicleDailyRecords_RentDue DEFAULT (0),
+        AmountPaid DECIMAL(10,2) NOT NULL
+            CONSTRAINT DF_VehicleDailyRecords_AmountPaid DEFAULT (0),
         RentResponsibility NVARCHAR(20) NOT NULL
             CONSTRAINT DF_VehicleDailyRecords_RentResponsibility DEFAULT (N'Driver'),
         Notes NVARCHAR(250) NULL,
@@ -263,6 +265,9 @@ BEGIN
 
         CONSTRAINT CK_VehicleDailyRecords_RentDue
             CHECK (RentDue >= 0),
+
+        CONSTRAINT CK_VehicleDailyRecords_AmountPaid
+            CHECK (AmountPaid >= 0 AND AmountPaid <= RentDue),
 
         CONSTRAINT CK_VehicleDailyRecords_RentResponsibility
             CHECK (RentResponsibility IN (N'Driver', N'Company'))
@@ -702,6 +707,8 @@ BEGIN
         Amount DECIMAL(10,2) NOT NULL,
         Reason NVARCHAR(200) NOT NULL,
         Notes NVARCHAR(1000) NULL,
+        SourceType NVARCHAR(30) NULL,
+        SourceDailyRecordID INT NULL,
         CreatedAt DATETIME2 NOT NULL
             CONSTRAINT DF_DriverManualTransactions_CreatedAt
             DEFAULT SYSDATETIME(),
@@ -709,6 +716,18 @@ BEGIN
         CONSTRAINT FK_DriverManualTransactions_Drivers
             FOREIGN KEY (DriverID)
             REFERENCES dbo.Drivers(DriverID),
+
+        CONSTRAINT FK_DriverManualTransactions_DailyRecord
+            FOREIGN KEY (SourceDailyRecordID)
+            REFERENCES dbo.VehicleDailyRecords(DailyRecordID),
+
+        CONSTRAINT CK_DriverManualTransactions_Source
+            CHECK
+            (
+                (SourceType IS NULL AND SourceDailyRecordID IS NULL)
+                OR
+                (SourceType = N'DailyRentShortfall' AND SourceDailyRecordID IS NOT NULL)
+            ),
 
         CONSTRAINT CK_DriverManualTransactions_Type
             CHECK (TransactionType IN
