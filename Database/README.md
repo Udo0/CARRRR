@@ -1,82 +1,78 @@
 # Carrr Database
 
-This folder contains the SQL Server database scripts for Carrr.
+This folder contains the maintained SQL Server database baseline for Carrr.
 
-## Files and responsibilities
+## Main setup script
 
 ### `CarrrDB_Consolidated.sql`
 
-The consolidated schema script and the best starting point for understanding the current database design. It defines the core owner, vehicle, driver, rental, daily-record, payment, expense, and reserve structures, with development sample records.
+This is the **single starting script for a fresh development database**. It:
 
-The installer now allows one external owner to be linked to multiple managed vehicles. It keeps a non-unique index on `Vehicles.OwnerID` for lookups and retains the foreign key to `Owners`.
+1. Creates the `CarrrDB` database if it does not already exist.
+2. Creates the core owners, vehicles, drivers, assignments, agreements, daily records, payments, expenses, allocations, reserve, refund, and manual driver-ledger objects when they do not already exist.
+3. Creates the current non-unique owner lookup index, so one managed owner can be associated with multiple vehicles.
+4. Adds the project's explicitly marked development sample vehicle/driver and initial assignment/agreement where they are not already present.
+5. Creates `vw_DriverManualBalances` and runs completion/inspection queries.
 
-This script has been inspected as repository content, but has not been verified by executing it against a clean SQL Server instance. Review its target database, object-creation behavior, constraints, and sample records before running it.
+### Run it
 
-### `SQL01.sql`
+1. Use a local or disposable SQL Server development instance.
+2. Open `CarrrDB_Consolidated.sql` in SQL Server Management Studio.
+3. Connect using an account allowed to create databases and schema objects.
+4. Review the sample-data section before execution.
+5. Execute the complete script.
+6. Inspect the completion output and verify the created objects and sample rows.
 
-An earlier development/work file containing SQL accumulated during the design process. Treat it as project history and a source for reviewing earlier decisions—not as a repeatable installation script. It may contain experimental or repeated statements.
+The script is designed as the fresh-database baseline. It is not a production deployment procedure and has not yet been executed against SQL Server as part of this repository cleanup.
 
-### `SQLQuery05 Mannual adding For Driver VALUS.sql`
+## Driver balance rule
 
-An additional script for manual driver transactions and the `vw_DriverManualBalances` view.
+The current setup includes `DriverManualTransactions` and `vw_DriverManualBalances`.
 
-Before running it, confirm that its referenced tables and columns match the current consolidated schema. The filename is retained exactly as it exists in the repository.
+- `DriverOwesCompany` adds a positive amount to the driver's balance.
+- `CompanyOwesDriver` subtracts an amount from that balance.
+- Positive balance means the driver owes the company.
+- Negative balance means the company owes the driver.
 
-### `SQLQuery2.sql`
-
-Inspection and validation queries for reviewing database objects and records. It is intended for development checks, not for creating the complete database.
-
-### `DATABASE_AUDIT.md`
-
-Initial static review of the current schema. It records design inconsistencies and questions that should be resolved before changing the installer or applying migrations.
+The old automatically derived `vw_DriverBalances` approach from earlier development work is not created by the maintained setup script. Existing databases that already have that old view need a separately reviewed migration/cleanup; this setup script does not automatically drop existing objects.
 
 ## Migrations
 
-The `Migrations/` folder contains versioned changes for databases that already exist. In particular, `001_Allow_Multiple_Managed_Vehicles_Per_Owner.sql` removes the old unique owner index and replaces it with a non-unique lookup index. It preserves the `OwnerID` foreign key and existing vehicle data. Back up the target database and test the migration on a development copy before applying it to a live database.
+`Migrations/001_Allow_Multiple_Managed_Vehicles_Per_Owner.sql` is retained for databases created with the earlier unique `UX_Vehicles_OwnerID` index. It replaces that restriction with a normal lookup index.
 
-## Suggested review workflow
+- Do not run this migration on a fresh database created by the current setup script.
+- Back up an existing database and test the migration on a development copy first.
+- Confirm the actual index names before applying it.
 
-1. Read `DATABASE_AUDIT.md` and confirm the intended business rules.
-2. For an existing database, review and apply the required scripts under `Migrations/` in order.
-3. Create a separate, empty development database in SQL Server.
-4. Review `CarrrDB_Consolidated.sql` and confirm its target database and object-creation behavior.
-5. Execute it only in that development database.
-6. Inspect the created tables, primary keys, foreign keys, constraints, indexes, and sample records.
-7. Review the manual driver transaction script against the actual table and column names. Resolve differences before executing it.
-8. Run the inspection queries in `SQLQuery2.sql` and verify the results.
-9. Keep `SQL01.sql` as historical material unless individual statements are deliberately migrated and tested.
+## Archived development SQL
 
-This is a suggested review sequence, not a claim that the scripts have already passed these steps.
+The `archive` branch preserves earlier and experimental work:
 
-## Current domain areas
+- The accumulated `SQL01.sql` file is historical development material with repeated/superseded statements. It is not a setup script.
+- The ad-hoc `SQLQuery2.sql` checks refer to `DriverDailyLogStaging`, which is not created by the current maintained setup.
+- The standalone manual-ledger SQL is retained as history; its logic is incorporated into `CarrrDB_Consolidated.sql`.
 
-| Domain | Related objects |
+Use the `archive` branch to inspect history, not as the current database source of truth.
+
+## Current database areas
+
+| Domain | Objects |
 |---|---|
 | Ownership and fleet | `Owners`, `Vehicles` |
 | Drivers and assignments | `Drivers`, `DriverAssignments` |
 | Rental terms | `RentalAgreements` |
-| Daily operations | `VehicleDailyRecords` |
-| Driver money movement | `DriverPayments`, plus the separate manual transaction script |
+| Daily activity | `VehicleDailyRecords` |
+| Driver money movement | `DriverPayments`, `DriverRefunds`, `DriverManualTransactions` |
 | Vehicle costs | `VehicleExpenses`, `VehicleExpensePayments`, `VehicleExpenseAllocations` |
 | Maintenance reserve | `VehicleReserveRates`, `VehicleReserveTransactions` |
-| Driver refunds | `DriverRefunds` |
+| Manual balance reporting | `vw_DriverManualBalances` |
 
-Use the SQL definitions as the source of truth for exact columns, relationships, and constraints.
+## Validation status
 
-## Working conventions
+- [ ] Run the complete setup script on a clean SQL Server instance.
+- [ ] Verify all expected tables, keys, constraints, indexes, and the balance view.
+- [ ] Verify sample records and the initial agreement.
+- [ ] Test manual balance entries for both transaction types.
+- [ ] Confirm that existing-database upgrade steps are documented and tested.
 
-- Make schema changes in deliberate, reviewable steps.
-- Keep one clearly identified consolidated schema rather than treating a historical query file as the installer.
-- Update this document when scripts are added, renamed, or their purpose changes.
-- Test destructive or data-changing statements only against disposable development data first.
-- Do not store real personal, financial, or production data in this public repository.
-
-## Validation checklist
-
-- [ ] Consolidated script runs on a clean development database.
-- [ ] All expected tables and views exist.
-- [ ] Primary and foreign key relationships are verified.
-- [ ] Constraints and indexes are verified.
-- [ ] Manual driver transactions are compatible with the current schema.
-- [ ] Validation queries return expected results.
-- [ ] Setup steps are reproducible and documented.
+Static source review is not proof that a SQL script executes successfully. Runtime validation remains outstanding.
