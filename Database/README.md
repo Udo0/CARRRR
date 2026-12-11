@@ -24,15 +24,20 @@ Before running it, confirm that its referenced tables and columns match the curr
 
 Inspection and validation queries for reviewing database objects and records. It is intended for development checks, not for creating the complete database.
 
+### `DATABASE_AUDIT.md`
+
+Initial static review of the current schema. It records design inconsistencies and questions that should be resolved before changing the installer or applying migrations.
+
 ## Suggested review workflow
 
-1. Create a separate, empty development database in SQL Server.
-2. Read `CarrrDB_Consolidated.sql` and confirm its target database and object-creation behavior.
-3. Execute it only in that development database.
-4. Inspect the created tables, primary keys, foreign keys, constraints, indexes, and sample records.
-5. Review the manual driver transaction script against the actual table and column names. Resolve differences before executing it.
-6. Run the inspection queries in `SQLQuery2.sql` and verify the results.
-7. Keep `SQL01.sql` as historical material unless individual statements are deliberately migrated and tested.
+1. Read `DATABASE_AUDIT.md` and confirm the intended business rules.
+2. Create a separate, empty development database in SQL Server.
+3. Review `CarrrDB_Consolidated.sql` and confirm its target database and object-creation behavior.
+4. Execute it only in that development database.
+5. Inspect the created tables, primary keys, foreign keys, constraints, indexes, and sample records.
+6. Review the manual driver transaction script against the actual table and column names. Resolve differences before executing it.
+7. Run the inspection queries in `SQLQuery2.sql` and verify the results.
+8. Keep `SQL01.sql` as historical material unless individual statements are deliberately migrated and tested.
 
 This is a suggested review sequence, not a claim that the scripts have already passed these steps.
 
