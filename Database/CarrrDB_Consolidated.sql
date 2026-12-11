@@ -1065,3 +1065,149 @@ BEGIN
     ) THROW 51023, 'Expense total cannot be below recorded payments or allocations.', 1;
 END;
 GO
+
+-- Migration 005: attendance and cash-basis reporting foundation.
+IF DB_NAME() NOT IN (N'CarrrDB',N'CarrrDB_Test')
+    THROW 51030, 'Unexpected database.', 1;
+GO
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+ALTER TABLE dbo.VehicleDailyRecords DROP CONSTRAINT CK_VehicleDailyRecords_Status;
+ALTER TABLE dbo.VehicleDailyRecords WITH CHECK ADD CONSTRAINT CK_VehicleDailyRecords_Status
+CHECK (DayStatus IN (N'Working Day',N'Maintenance Day',N'Off Day',N'Absent'));
+COMMIT;
+GO
+CREATE OR ALTER VIEW dbo.vw_DailyVehiclePerformance AS
+SELECT r.DailyRecordID,r.VehicleID,a.DriverID,r.AgreementID,r.RecordDate,r.DayStatus,
+r.RentResponsibility,r.RentDue,r.AmountPaid,
+CASE WHEN r.RentResponsibility=N'Driver' THEN r.RentDue-r.AmountPaid ELSE 0 END AS DriverRentShortfall,
+CASE WHEN r.DayStatus=N'Working Day' THEN 1 ELSE 0 END AS WorkedDay,
+CASE WHEN r.DayStatus=N'Absent' THEN 1 ELSE 0 END AS AbsentDay,
+CASE WHEN r.DayStatus=N'Off Day' THEN 1 ELSE 0 END AS OffDay,
+CASE WHEN r.DayStatus=N'Maintenance Day' THEN 1 ELSE 0 END AS MaintenanceDay,
+DATEADD(day,-((DATEDIFF(day,CONVERT(date,'19000106'),r.RecordDate)%7+7)%7),r.RecordDate) AS WeekStart,
+DATEFROMPARTS(YEAR(r.RecordDate),MONTH(r.RecordDate),1) AS MonthStart
+FROM dbo.VehicleDailyRecords r
+LEFT JOIN dbo.RentalAgreements g ON g.AgreementID=r.AgreementID
+LEFT JOIN dbo.DriverAssignments a ON a.AssignmentID=g.AssignmentID;
+GO
+CREATE OR ALTER VIEW dbo.vw_WeeklyDriverPerformance AS
+SELECT DriverID,WeekStart,COUNT(*) AS RecordedVehicleDays,SUM(WorkedDay) AS WorkedVehicleDays,
+SUM(AbsentDay) AS AbsentVehicleDays,SUM(OffDay) AS OffVehicleDays,SUM(MaintenanceDay) AS MaintenanceVehicleDays,
+SUM(RentDue) AS RentDue,SUM(AmountPaid) AS AmountPaid,SUM(DriverRentShortfall) AS DriverRentShortfall
+FROM dbo.vw_DailyVehiclePerformance WHERE DriverID IS NOT NULL GROUP BY DriverID,WeekStart;
+GO
+CREATE OR ALTER VIEW dbo.vw_MonthlyDriverPerformance AS
+SELECT DriverID,MonthStart,COUNT(*) AS RecordedVehicleDays,SUM(WorkedDay) AS WorkedVehicleDays,
+SUM(AbsentDay) AS AbsentVehicleDays,SUM(OffDay) AS OffVehicleDays,SUM(MaintenanceDay) AS MaintenanceVehicleDays,
+SUM(RentDue) AS RentDue,SUM(AmountPaid) AS AmountPaid,SUM(DriverRentShortfall) AS DriverRentShortfall
+FROM dbo.vw_DailyVehiclePerformance WHERE DriverID IS NOT NULL GROUP BY DriverID,MonthStart;
+GO
+CREATE OR ALTER VIEW dbo.vw_VehicleMaintenanceHistory AS
+SELECT e.ExpenseID,e.VehicleID,e.ExpenseDate,e.Description,e.TotalAmount,
+COALESCE(p.TotalPaid,0) AS TotalPaid,COALESCE(p.CompanyPaid,0) AS CompanyPaid,
+e.TotalAmount-COALESCE(p.TotalPaid,0) AS UnpaidAmount
+FROM dbo.VehicleExpenses e
+OUTER APPLY (SELECT SUM(Amount) AS TotalPaid,SUM(CASE WHEN PaidByParty=N'Company' THEN Amount ELSE 0 END) AS CompanyPaid FROM dbo.VehicleExpensePayments WHERE ExpenseID=e.ExpenseID) p
+WHERE e.ExpenseCategory=N'Maintenance';
+GO
+CREATE OR ALTER VIEW dbo.vw_MonthlyVehicleExpenses AS
+SELECT e.VehicleID,DATEFROMPARTS(YEAR(p.PaymentDateTime),MONTH(p.PaymentDateTime),1) AS MonthStart,
+SUM(p.Amount) AS TotalPaid,
+SUM(CASE WHEN p.PaidByParty=N'Company' THEN p.Amount ELSE 0 END) AS CompanyPaid,
+SUM(CASE WHEN e.ExpenseCategory=N'Maintenance' THEN p.Amount ELSE 0 END) AS MaintenancePaid,
+SUM(CASE WHEN e.ExpenseCategory=N'Maintenance' AND p.PaidByParty=N'Company' THEN p.Amount ELSE 0 END) AS CompanyMaintenancePaid
+FROM dbo.VehicleExpenses e JOIN dbo.VehicleExpensePayments p ON p.ExpenseID=e.ExpenseID
+GROUP BY e.VehicleID,DATEFROMPARTS(YEAR(p.PaymentDateTime),MONTH(p.PaymentDateTime),1);
+GO
+
+GO
+-- Migration 006: dashboard reporting. Apply after 005.
+CREATE OR ALTER VIEW dbo.vw_MonthlyVehicleFinancials AS
+WITH Rent AS (
+ SELECT VehicleID,MonthStart,SUM(RentDue) RentDue,SUM(AmountPaid) AmountPaid,
+ SUM(DriverRentShortfall) DriverRentShortfall
+ FROM dbo.vw_DailyVehiclePerformance GROUP BY VehicleID,MonthStart
+), KeysByMonth AS (
+ SELECT VehicleID,MonthStart FROM Rent
+ UNION SELECT VehicleID,MonthStart FROM dbo.vw_MonthlyVehicleExpenses
+)
+SELECT k.VehicleID,k.MonthStart,COALESCE(r.RentDue,0) RentDue,
+ COALESCE(r.AmountPaid,0) AmountPaid,COALESCE(r.DriverRentShortfall,0) DriverRentShortfall,
+ COALESCE(e.TotalPaid,0) TotalExpensePaid,COALESCE(e.CompanyPaid,0) CompanyExpensePaid,
+ COALESCE(e.MaintenancePaid,0) MaintenancePaid,COALESCE(e.CompanyMaintenancePaid,0) CompanyMaintenancePaid,
+ COALESCE(r.AmountPaid,0)-COALESCE(e.CompanyPaid,0) NetRentAfterCompanyExpenses,
+ CAST(100.0* r.AmountPaid/NULLIF(r.RentDue,0) AS decimal(9,2)) CollectionRate
+FROM KeysByMonth k LEFT JOIN Rent r ON r.VehicleID=k.VehicleID AND r.MonthStart=k.MonthStart
+LEFT JOIN dbo.vw_MonthlyVehicleExpenses e ON e.VehicleID=k.VehicleID AND e.MonthStart=k.MonthStart;
+GO
+CREATE OR ALTER VIEW dbo.vw_FleetDashboard AS
+SELECT MonthStart,SUM(RentDue) RentDue,SUM(AmountPaid) AmountPaid,
+ SUM(DriverRentShortfall) DriverRentShortfall,SUM(CompanyExpensePaid) CompanyExpensePaid,
+ SUM(MaintenancePaid) MaintenancePaid,SUM(CompanyMaintenancePaid) CompanyMaintenancePaid,
+ SUM(NetRentAfterCompanyExpenses) NetRentAfterCompanyExpenses,
+ CAST(100.0*SUM(AmountPaid)/NULLIF(SUM(RentDue),0) AS decimal(9,2)) CollectionRate
+FROM dbo.vw_MonthlyVehicleFinancials GROUP BY MonthStart;
+GO
+-- Recorded-day KPIs only; missing days and schedule targets require calendar coverage.
+CREATE OR ALTER VIEW dbo.vw_WeeklyDriverKPIs AS
+SELECT *,CAST(100.0*AmountPaid/NULLIF(RentDue,0) AS decimal(9,2)) CollectionRate,
+ CAST(100.0*WorkedVehicleDays/NULLIF(WorkedVehicleDays+AbsentVehicleDays,0) AS decimal(9,2)) RecordedAttendanceRate
+FROM dbo.vw_WeeklyDriverPerformance;
+GO
+CREATE OR ALTER VIEW dbo.vw_MonthlyDriverKPIs AS
+SELECT *,CAST(100.0*AmountPaid/NULLIF(RentDue,0) AS decimal(9,2)) CollectionRate,
+ CAST(100.0*WorkedVehicleDays/NULLIF(WorkedVehicleDays+AbsentVehicleDays,0) AS decimal(9,2)) RecordedAttendanceRate
+FROM dbo.vw_MonthlyDriverPerformance;
+GO
+
+GO
+-- Migration 007: calendar coverage through an explicit reporting date.
+-- Fixed off days follow the agreement; flexible weeks reserve one off day
+-- per seven covered days (partial weeks provisionally count all covered days).
+CREATE OR ALTER FUNCTION dbo.fn_DriverAttendance(@From date,@Through date)
+RETURNS TABLE
+AS RETURN
+(
+ WITH Days AS (
+ SELECT DATEADD(day,CONVERT(int,value),@From) AS RecordDate
+ FROM GENERATE_SERIES(0,CASE WHEN @Through>=@From THEN DATEDIFF(day,@From,@Through) ELSE -1 END,1)
+ ), Coverage AS (
+ SELECT a.DriverID,a.VehicleID,g.AgreementID,d.RecordDate,g.WeeklyOffDay,
+ DATEADD(day,-((DATEDIFF(day,CONVERT(date,'19000106'),d.RecordDate)%7+7)%7),d.RecordDate) WeekStart,
+ CASE ((DATEDIFF(day,CONVERT(date,'19000101'),d.RecordDate)%7+7)%7)
+ WHEN 0 THEN N'Monday' WHEN 1 THEN N'Tuesday' WHEN 2 THEN N'Wednesday'
+ WHEN 3 THEN N'Thursday' WHEN 4 THEN N'Friday' WHEN 5 THEN N'Saturday' ELSE N'Sunday' END DayName
+ FROM Days d JOIN dbo.RentalAgreements g ON d.RecordDate>=g.StartDate AND (g.EndDate IS NULL OR d.RecordDate<=g.EndDate)
+ JOIN dbo.DriverAssignments a ON a.AssignmentID=g.AssignmentID AND d.RecordDate>=CONVERT(date,a.StartDateTime)
+ AND (a.EndDateTime IS NULL OR d.RecordDate<=CONVERT(date,a.EndDateTime))
+ )
+ SELECT c.DriverID,c.VehicleID,c.AgreementID,c.RecordDate,c.WeekStart,c.WeeklyOffDay,
+ COALESCE(r.DayStatus,N'Not Recorded') DayStatus,
+ CASE WHEN c.WeeklyOffDay=N'Not Fixed' THEN NULL WHEN c.WeeklyOffDay=c.DayName THEN 0 ELSE 1 END ScheduledWorkingDay,
+ CASE WHEN r.DailyRecordID IS NULL THEN 1 ELSE 0 END MissingDay,
+ CASE WHEN r.DayStatus=N'Working Day' THEN 1 ELSE 0 END WorkedDay
+ FROM Coverage c LEFT JOIN dbo.VehicleDailyRecords r ON r.VehicleID=c.VehicleID AND r.AgreementID=c.AgreementID AND r.RecordDate=c.RecordDate
+);
+GO
+CREATE OR ALTER FUNCTION dbo.fn_WeeklyAttendanceKPIs(@From date,@Through date)
+RETURNS TABLE
+AS RETURN
+(
+ WITH W AS (
+ SELECT DriverID,VehicleID,WeekStart,COUNT(*) CoveredDays,SUM(WorkedDay) WorkedDays,SUM(MissingDay) NotRecordedDays,
+ SUM(CASE WHEN DayStatus=N'Absent' THEN 1 ELSE 0 END) AbsentDays,
+ SUM(CASE WHEN DayStatus=N'Off Day' THEN 1 ELSE 0 END) OffDays,
+ SUM(CASE WHEN DayStatus=N'Maintenance Day' THEN 1 ELSE 0 END) MaintenanceDays,
+ SUM(COALESCE(ScheduledWorkingDay,0)) FixedTarget,
+ SUM(CASE WHEN ScheduledWorkingDay IS NULL THEN 1 ELSE 0 END) FlexibleDays
+ FROM dbo.fn_DriverAttendance(@From,@Through) GROUP BY DriverID,VehicleID,WeekStart
+ ), T AS (
+ SELECT *,FixedTarget+FlexibleDays-(FlexibleDays/7) ExpectedWorkingDays FROM W
+ )
+ SELECT *,CAST(100.0*WorkedDays/NULLIF(ExpectedWorkingDays,0) AS decimal(9,2)) TargetCompletionRate FROM T
+);
+GO
+
+PRINT 'Carrr V1 reporting setup completed; run release tests.';
+GO
