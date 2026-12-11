@@ -787,10 +787,8 @@ INNER JOIN dbo.Vehicles AS V
 WHERE V.ChassisNumber = '48289659'
 ORDER BY RA.StartDate;
 
-SELECT *
-FROM dbo.vw_DriverBalances
-ORDER BY DriverID;
-GO
+-- Legacy automatically-derived balance view is intentionally not queried here.
+-- The maintained balance source is dbo.vw_DriverManualBalances.
 
 -- Manual driver balances (positive = driver owes company).
 SELECT *
