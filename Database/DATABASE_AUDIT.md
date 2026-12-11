@@ -60,7 +60,7 @@ The reserve ledger supports contributions linked to daily records and withdrawal
 
 1. Confirm the intended manual driver-balance ledger as the single source of truth.
 2. Define how daily actual collections are stored and how they relate to driver payments.
-3. Confirm whether an external owner may have multiple managed vehicles.
+3. Remove the one-vehicle-per-owner unique index in the installer and migrate existing databases to a non-unique lookup index.
 4. Add integrity validation for the vehicle, assignment, agreement, and daily-record date relationship.
 5. Define expense payment/allocation reconciliation and reserve correction rules.
 6. Produce a revised, repeatable SQL Server install script and a separate migration script; preserve the existing scripts as history until the new version is tested.
