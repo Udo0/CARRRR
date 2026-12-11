@@ -22,6 +22,7 @@ CARRRR/
 │   ├── SQL01.sql
 │   ├── SQLQuery05 Mannual adding For Driver VALUS.sql
 │   ├── SQLQuery2.sql
+│   ├── DATABASE_AUDIT.md
 │   └── README.md
 ├── .gitattributes
 └── README.md
@@ -36,7 +37,7 @@ CARRRR/
 | `SQLQuery05 Mannual adding For Driver VALUS.sql` | Manual driver transactions and balance view. | Check dependencies against the consolidated schema before execution. |
 | `SQLQuery2.sql` | Inspection and validation queries. | Development checks, not the main schema installer. |
 
-See [Database/README.md](Database/README.md) for details and a suggested review workflow.
+See [Database/README.md](Database/README.md) for details and [Database/DATABASE_AUDIT.md](Database/DATABASE_AUDIT.md) for the initial design review.
 
 ## Current database scope
 
@@ -45,14 +46,15 @@ The consolidated schema covers owners, vehicles, drivers, driver assignments, re
 ## Development notes
 
 - The scripts have been inspected as repository content; this does **not** mean they have been executed or validated on a live SQL Server instance.
+- The audit identifies differences between the current scripts and intended workflows. Resolve these before treating the database as production-ready.
 - Keep historical experiments separate from the consolidated schema.
 - Review and test schema changes on a disposable development database first.
 - Do not commit real customer, driver, payment, credential, or production data. Use fictional sample data in this public repository.
 
 ## Suggested milestones
 
-1. Validate the consolidated SQL on a clean development database.
-2. Reconcile the manual driver transaction script with the consolidated schema.
+1. Resolve the database audit findings and confirm business rules.
+2. Produce and validate a repeatable consolidated SQL installation script.
 3. Document database relationships and key workflows.
 4. Build and connect the mobile application.
 5. Add tests and repeatable setup instructions.
