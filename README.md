@@ -1,72 +1,59 @@
 # Carrr
 
-**Carrr** is a mobile-first car-rental management system. It is being built to help an owner manage vehicles, drivers, rental agreements, daily operations, payments, expenses, and maintenance reserves.
+Mobile-first rental fleet management system designed around real daily vehicle operations.
 
-> **Project status:** In development. The current repository baseline contains the SQL Server database setup and its documentation. The mobile application is not yet included in this repository baseline.
+**Status:** Database V1 release candidate. SQL Server migration successfully executed by the project owner. Backend and mobile client are planned, not implemented.
 
-## Start here
+## Business problem
 
-If you are new to Carrr, follow this order:
+Track rental collections, driver attendance, outstanding balances and maintenance expenses across vehicles without duplicating financial entries.
 
-1. Read this README to understand the project and repository.
-2. Read [Database/README.md](Database/README.md) for the database setup and execution instructions.
-3. Open [Database/CarrrDB_Consolidated.sql](Database/CarrrDB_Consolidated.sql) in SQL Server Management Studio (SSMS) and run it on a development SQL Server instance.
-4. Review the generated objects and sample records using the completion queries at the end of the script.
-5. Read [Database/DATABASE_AUDIT.md](Database/DATABASE_AUDIT.md) for known design limitations and validation status.
+## Implemented database capabilities
 
-## Repository structure
+- Vehicle and driver assignments with dated rental agreements.
+- Editable daily rent due, actual collection and financial responsibility.
+- Automatic shortfall reconciliation through an append-only driver ledger.
+- Expense payments and allocations with amount validation.
+- Weekly and monthly driver reporting, missing-day coverage and attendance targets.
+- Cash-basis maintenance history and monthly vehicle/fleet reporting.
+- Date overlap protection and a restricted application database role.
 
-```text
-CARRRR/
-├── Database/
-│   ├── CarrrDB_Consolidated.sql       # Main SQL Server setup script
-│   ├── Migrations/
-│   │   └── 001_Allow_Multiple_Managed_Vehicles_Per_Owner.sql
-│   ├── DATABASE_AUDIT.md              # Known design gaps and validation notes
-│   └── README.md                      # Database setup guide
-├── .gitattributes
-└── README.md
-```
-
-Historical development SQL and ad-hoc test queries are preserved on the `archive` branch, not mixed into the clean main-branch workflow.
-
-## What the database currently covers
-
-| Area | Main objects |
-|---|---|
-| Owners and fleet | `Owners`, `Vehicles` |
-| Drivers and assignments | `Drivers`, `DriverAssignments` |
-| Rental terms | `RentalAgreements` |
-| Daily operations | `VehicleDailyRecords` |
-| Driver money records | `DriverPayments`, `DriverRefunds`, `DriverManualTransactions` |
-| Vehicle expenses | `VehicleExpenses`, `VehicleExpensePayments`, `VehicleExpenseAllocations` |
-| Maintenance reserve | `VehicleReserveRates`, `VehicleReserveTransactions` |
-| Driver balance reporting | `vw_DriverManualBalances` |
-
-The manual driver ledger is the balance-entry approach represented in the current setup script: each adjustment records whether the driver owes the company or the company owes the driver.
-
-## Important status and safety notes
-
-- The SQL setup script is the single documented starting point for a **new development database**.
-- The script has been reviewed as source code but has **not** been executed against SQL Server in this session. Do not describe it as runtime-tested or production-ready.
-- The setup script includes clearly identified development sample records. Replace placeholder details before using a private development environment.
-- The migration under `Database/Migrations/` is for upgrading an older existing database; it is not needed when creating a fresh database with the current setup script.
-- Do not commit real driver identities, customer information, payment data, credentials, or production records to this public repository.
-
-## Contribution workflow
-
-- `main` is the clean, integrated project baseline.
-- Create a focused branch for each change (for example, `feature/...`, `fix/...`, or `chore/...`).
-- Test changes on a disposable development database.
-- Open a Pull Request and merge only after review.
-- Keep experiments, superseded scripts, and ad-hoc tests on the `archive` branch unless a specific test is deliberately promoted into the maintained project.
+Owner settlement, net profit reporting and maintenance reserve automation are outside the V1 scope.
 
 ## Technology
 
-- Microsoft SQL Server
-- T-SQL
-- SQL Server Management Studio (SSMS)
+Microsoft SQL Server 2025 · T-SQL · SSMS · GitHub
 
----
+The attendance functions use GENERATE_SERIES and require database compatibility level 160 or higher.
 
-*Carrr — a work in progress.*
+## Repository layout
+
+```text
+Database/
+  CarrrDB_Consolidated.sql   # Schema setup without production seed records
+  Migrations/              # Incremental upgrades and legacy upgrade
+  Testing/                 # Isolated setup, SQL tests and migration rehearsal
+  REPORTING_SCOPE.md       # V1 business requirements
+  DATABASE_AUDIT.md        # Earlier audit and known gaps
+  README.md
+```
+
+## Getting started
+
+For a new disposable development database, review the target database name in [the consolidated setup](Database/CarrrDB_Consolidated.sql) before executing it in SSMS. For isolated testing use [the test setup](Database/Testing/CarrrDB_Test_Setup.sql) on a fresh test database. The legacy production upgrade is tailored to the owner's original baseline, not a general installer.
+
+## Validation
+
+The project owner reported successful basic rent, ledger, expense, reporting and permission smoke tests, backup restoration, migration rehearsal and production migration with baseline row counts preserved. These are not exhaustive concurrency, security or integration tests. Clean installation after the latest seed cleanup and actual application-role write workflows still need verification.
+
+## Roadmap
+
+- Phase 1: SQL Server database — implemented, release review ongoing.
+- Phase 2: Backend and API — planned.
+- Phase 3: Mobile client — planned.
+- Phase 4: End-to-end testing and deployment — planned.
+
+## Data privacy
+
+Use synthetic fixtures only. Never commit credentials, real operational records or database backups. Earlier repository history may contain operational identifiers; current-file cleanup does not remove historical copies.
+
