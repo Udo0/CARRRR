@@ -566,14 +566,14 @@ GO
 
 /* =========================================================
    14. PROJECT INITIAL DATA
-   Renault Logan 2013 and temporary Tamer driver record.
+   Renault Logan 2013 and temporary Test Driver driver record.
    The values below are taken from the supplied project SQL.
    ========================================================= */
 
 IF NOT EXISTS
 (
     SELECT 1 FROM dbo.Vehicles
-    WHERE ChassisNumber = '48289659'
+    WHERE ChassisNumber = 'TEST-CHASSIS-001'
 )
 BEGIN
     INSERT INTO dbo.Vehicles
@@ -583,8 +583,8 @@ BEGIN
     )
     VALUES
     (
-        N'Renault', N'Logan', 2013, '48289659', '27857',
-        N'ا ط ن ٢٦٨٧', '2027-02-20', 'Company-Owned', NULL
+        N'Renault', N'Logan', 2013, 'TEST-CHASSIS-001', 'TEST-ENGINE-001',
+        N'TEST-001', '2027-02-20', 'Company-Owned', NULL
     );
 END;
 GO
@@ -592,7 +592,7 @@ GO
 IF NOT EXISTS
 (
     SELECT 1 FROM dbo.Drivers
-    WHERE LicenseNumber = 'PENDING-TAMER-001'
+    WHERE LicenseNumber = 'TEST-DRIVER-001'
 )
 BEGIN
     INSERT INTO dbo.Drivers
@@ -602,8 +602,8 @@ BEGIN
     )
     VALUES
     (
-        N'تامر', 'PENDING', NULL, NULL,
-        NULL, 'PENDING-TAMER-001', NULL
+        N'Test Driver', 'PENDING', NULL, NULL,
+        NULL, 'TEST-DRIVER-001', NULL
     );
 END;
 GO
@@ -615,11 +615,11 @@ DECLARE @InitialAssignmentID INT;
 
 SELECT @InitialVehicleID = VehicleID
 FROM dbo.Vehicles
-WHERE ChassisNumber = '48289659';
+WHERE ChassisNumber = 'TEST-CHASSIS-001';
 
 SELECT @InitialDriverID = DriverID
 FROM dbo.Drivers
-WHERE LicenseNumber = 'PENDING-TAMER-001';
+WHERE LicenseNumber = 'TEST-DRIVER-001';
 
 IF @InitialVehicleID IS NOT NULL AND @InitialDriverID IS NOT NULL
 BEGIN
@@ -667,7 +667,7 @@ BEGIN
             VALUES
                 (@InitialAssignmentID, 700.00, N'Not Fixed',
                  '2026-09-29', '2026-10-06',
-                 N'Initial agreement - Tamer - Renault Logan 2013');
+                 N'Initial agreement - Test Driver - Renault Logan 2013');
         END;
 
         IF NOT EXISTS
@@ -798,7 +798,7 @@ LEFT JOIN dbo.DriverAssignments AS DA
    AND DA.EndDateTime IS NULL
 LEFT JOIN dbo.Drivers AS D
     ON D.DriverID = DA.DriverID
-WHERE V.ChassisNumber = '48289659';
+WHERE V.ChassisNumber = 'TEST-CHASSIS-001';
 
 SELECT
     RA.AgreementID,
@@ -813,7 +813,7 @@ INNER JOIN dbo.DriverAssignments AS DA
     ON DA.AssignmentID = RA.AssignmentID
 INNER JOIN dbo.Vehicles AS V
     ON V.VehicleID = DA.VehicleID
-WHERE V.ChassisNumber = '48289659'
+WHERE V.ChassisNumber = 'TEST-CHASSIS-001'
 ORDER BY RA.StartDate;
 
 -- Legacy automatically-derived balance view is intentionally not queried here.
