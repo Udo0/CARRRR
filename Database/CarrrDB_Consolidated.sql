@@ -675,120 +675,74 @@ END;
 GO
 
 /* =========================================================
-   15. DRIVER BALANCE VIEW
+   15. MANUAL DRIVER BALANCE LEDGER
+   Manual transactions are the single source of truth for the
+   driver's manually maintained balance.
    ========================================================= */
 
-CREATE OR ALTER VIEW dbo.vw_DriverBalances
-AS
-WITH DriverMovements AS
-(
-    -- Rent charged to the driver
-    SELECT
-        DriverID = da.DriverID,
-        MovementType = N'Rent Charge',
-        Amount = -vdr.RentDue
-    FROM dbo.VehicleDailyRecords AS vdr
-    INNER JOIN dbo.DriverAssignments AS da
-        ON vdr.VehicleID = da.VehicleID
-    WHERE vdr.RentResponsibility = N'Driver'
-      AND vdr.RecordDate >= CAST(da.StartDateTime AS DATE)
-      AND
-      (
-          da.EndDateTime IS NULL
-          OR vdr.RecordDate <= CAST(da.EndDateTime AS DATE)
-      )
+IF OBJECT_ID(N'dbo.DriverManualTransactions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.DriverManualTransactions
+    (
+        TransactionID INT IDENTITY(1,1) NOT NULL
+            CONSTRAINT PK_DriverManualTransactions PRIMARY KEY,
+        DriverID INT NOT NULL,
+        TransactionDate DATE NOT NULL,
+        TransactionType NVARCHAR(30) NOT NULL,
+        Amount DECIMAL(10,2) NOT NULL,
+        Reason NVARCHAR(200) NOT NULL,
+        Notes NVARCHAR(1000) NULL,
+        CreatedAt DATETIME2 NOT NULL
+            CONSTRAINT DF_DriverManualTransactions_CreatedAt
+            DEFAULT SYSDATETIME(),
 
-    UNION ALL
+        CONSTRAINT FK_DriverManualTransactions_Drivers
+            FOREIGN KEY (DriverID)
+            REFERENCES dbo.Drivers(DriverID),
 
-    -- Expenses financially assigned to the driver
-    SELECT
-        ResponsibleDriverID,
-        N'Responsible Expense',
-        -Amount
-    FROM dbo.VehicleExpenseAllocations
-    WHERE ResponsibleParty = N'Driver'
-      AND ResponsibleDriverID IS NOT NULL
+        CONSTRAINT CK_DriverManualTransactions_Type
+            CHECK (TransactionType IN
+                (N'DriverOwesCompany', N'CompanyOwesDriver')),
 
-    UNION ALL
-
-    -- Money paid by the driver to the company
-    SELECT
-        DriverID,
-        N'Payment To Company',
-        Amount
-    FROM dbo.DriverPayments
-
-    UNION ALL
-
-    -- Expenses paid directly by the driver
-    SELECT
-        PaidByDriverID,
-        N'Expense Paid By Driver',
-        Amount
-    FROM dbo.VehicleExpensePayments
-    WHERE PaidByParty = N'Driver'
-      AND PaidByDriverID IS NOT NULL
-
-    UNION ALL
-
-    -- Refunds paid by the company to the driver
-    SELECT
-        DriverID,
-        N'Refund',
-        -Amount
-    FROM dbo.DriverRefunds
-),
-DriverTotals AS
-(
-    SELECT
-        DriverID,
-        SUM
-        (
-            CASE
-                WHEN MovementType IN (N'Rent Charge', N'Responsible Expense')
-                THEN -Amount ELSE 0
-            END
-        ) AS TotalCharges,
-        SUM
-        (
-            CASE WHEN MovementType = N'Payment To Company'
-                 THEN Amount ELSE 0 END
-        ) AS PaymentsToCompany,
-        SUM
-        (
-            CASE WHEN MovementType = N'Expense Paid By Driver'
-                 THEN Amount ELSE 0 END
-        ) AS ExpensesPaidByDriver,
-        SUM
-        (
-            CASE WHEN MovementType = N'Refund'
-                 THEN -Amount ELSE 0 END
-        ) AS RefundsToDriver,
-        SUM(Amount) AS NetBalance
-    FROM DriverMovements
-    GROUP BY DriverID
-)
-SELECT
-    d.DriverID,
-    d.FullName,
-    COALESCE(t.TotalCharges, 0) AS TotalCharges,
-    COALESCE(t.PaymentsToCompany, 0) AS PaymentsToCompany,
-    COALESCE(t.ExpensesPaidByDriver, 0) AS ExpensesPaidByDriver,
-    COALESCE(t.RefundsToDriver, 0) AS RefundsToDriver,
-    COALESCE(t.NetBalance, 0) AS CurrentBalance,
-    CASE
-        WHEN COALESCE(t.NetBalance, 0) < -1000 THEN N'Red'
-        WHEN COALESCE(t.NetBalance, 0) < 0 THEN N'Yellow'
-        WHEN COALESCE(t.NetBalance, 0) = 0 THEN N'Green'
-        ELSE N'Company Owes Driver'
-    END AS BalanceStatus
-FROM dbo.Drivers AS d
-LEFT JOIN DriverTotals AS t
-    ON d.DriverID = t.DriverID;
+        CONSTRAINT CK_DriverManualTransactions_Amount
+            CHECK (Amount > 0)
+    );
+END;
 GO
 
 /* =========================================================
-   16. COMPLETION CHECKS
+   16. MANUAL DRIVER BALANCE VIEW
+   Positive balance = driver owes company.
+   Negative balance = company owes driver.
+   ========================================================= */
+
+CREATE OR ALTER VIEW dbo.vw_DriverManualBalances
+AS
+SELECT
+    d.DriverID,
+    d.FullName,
+    COALESCE
+    (
+        SUM
+        (
+            CASE
+                WHEN t.TransactionType = N'DriverOwesCompany'
+                    THEN t.Amount
+                WHEN t.TransactionType = N'CompanyOwesDriver'
+                    THEN -t.Amount
+                ELSE 0
+            END
+        ),
+        0
+    ) AS ManualBalance
+FROM dbo.Drivers AS d
+LEFT JOIN dbo.DriverManualTransactions AS t
+    ON t.DriverID = d.DriverID
+GROUP BY d.DriverID, d.FullName;
+GO
+
+/* =========================================================
+   17. COMPLETION CHECKS
    ========================================================= */
 
 PRINT 'CarrrDB consolidated installation script completed.';
@@ -835,5 +789,11 @@ ORDER BY RA.StartDate;
 
 SELECT *
 FROM dbo.vw_DriverBalances
+ORDER BY DriverID;
+GO
+
+-- Manual driver balances (positive = driver owes company).
+SELECT *
+FROM dbo.vw_DriverManualBalances
 ORDER BY DriverID;
 GO
