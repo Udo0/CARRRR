@@ -28,16 +28,16 @@ Inspection and validation queries for reviewing database objects and records. It
 
 Initial static review of the current schema. It records design inconsistencies and questions that should be resolved before changing the installer or applying migrations.
 
-## Suggested review workflow
+### Migrations\n\nThe `Migrations/` folder contains versioned changes for databases that already exist. In particular, `001_Allow_Multiple_Managed_Vehicles_Per_Owner.sql` removes the old unique owner index and replaces it with a non-unique lookup index. It preserves the `OwnerID` foreign key and existing vehicle data. Review and back up the target database before applying migrations.\n\n## Suggested review workflow
 
-1. Read `DATABASE_AUDIT.md` and confirm the intended business rules.
-2. Create a separate, empty development database in SQL Server.
-3. Review `CarrrDB_Consolidated.sql` and confirm its target database and object-creation behavior.
-4. Execute it only in that development database.
-5. Inspect the created tables, primary keys, foreign keys, constraints, indexes, and sample records.
-6. Review the manual driver transaction script against the actual table and column names. Resolve differences before executing it.
-7. Run the inspection queries in `SQLQuery2.sql` and verify the results.
-8. Keep `SQL01.sql` as historical material unless individual statements are deliberately migrated and tested.
+1. Read `DATABASE_AUDIT.md` and confirm the intended business rules.\n2. For an existing database, review and apply the required scripts under `Migrations/` in order.
+3. Create a separate, empty development database in SQL Server.
+4. Review `CarrrDB_Consolidated.sql` and confirm its target database and object-creation behavior.
+5. Execute it only in that development database.
+6. Inspect the created tables, primary keys, foreign keys, constraints, indexes, and sample records.
+7. Review the manual driver transaction script against the actual table and column names. Resolve differences before executing it.
+8. Run the inspection queries in `SQLQuery2.sql` and verify the results.
+9. Keep `SQL01.sql` as historical material unless individual statements are deliberately migrated and tested.
 
 This is a suggested review sequence, not a claim that the scripts have already passed these steps.
 
