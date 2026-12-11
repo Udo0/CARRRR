@@ -1283,3 +1283,61 @@ GO
 
 PRINT 'Carrr V1 reporting setup completed; run release tests.';
 GO
+
+-- Migration 008: V1 daily-granularity overlap protection.
+-- Existing overlaps must be resolved before installation.
+IF EXISTS (SELECT 1 FROM dbo.DriverAssignments a JOIN dbo.DriverAssignments b ON a.VehicleID=b.VehicleID AND a.AssignmentID<b.AssignmentID WHERE CONVERT(date,a.StartDateTime)<=COALESCE(CONVERT(date,b.EndDateTime),'99991231') AND CONVERT(date,b.StartDateTime)<=COALESCE(CONVERT(date,a.EndDateTime),'99991231'))
+ THROW 51040,'Existing vehicle assignment overlap.',1;
+IF EXISTS (SELECT 1 FROM dbo.RentalAgreements a JOIN dbo.RentalAgreements b ON a.AssignmentID=b.AssignmentID AND a.AgreementID<b.AgreementID WHERE a.StartDate<=COALESCE(b.EndDate,'99991231') AND b.StartDate<=COALESCE(a.EndDate,'99991231'))
+ THROW 51041,'Existing agreement overlap.',1;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_DriverAssignments_NoOverlap ON dbo.DriverAssignments AFTER INSERT,UPDATE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @Lock int;
+ SELECT @Lock=v.VehicleID FROM dbo.Vehicles v WITH(UPDLOCK,HOLDLOCK) JOIN (SELECT VehicleID FROM inserted UNION SELECT VehicleID FROM deleted) i ON i.VehicleID=v.VehicleID;
+ IF EXISTS (SELECT 1 FROM inserted a JOIN dbo.DriverAssignments b WITH(UPDLOCK,HOLDLOCK) ON a.VehicleID=b.VehicleID AND a.AssignmentID<>b.AssignmentID WHERE CONVERT(date,a.StartDateTime)<=COALESCE(CONVERT(date,b.EndDateTime),'99991231') AND CONVERT(date,b.StartDateTime)<=COALESCE(CONVERT(date,a.EndDateTime),'99991231'))
+ THROW 51040,'Vehicle assignment dates overlap.',1;
+END;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_RentalAgreements_NoOverlap ON dbo.RentalAgreements AFTER INSERT,UPDATE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @Lock int;
+ SELECT @Lock=a.AssignmentID FROM dbo.DriverAssignments a WITH(UPDLOCK,HOLDLOCK) JOIN (SELECT AssignmentID FROM inserted UNION SELECT AssignmentID FROM deleted) i ON i.AssignmentID=a.AssignmentID;
+ IF EXISTS (SELECT 1 FROM inserted a JOIN dbo.RentalAgreements b WITH(UPDLOCK,HOLDLOCK) ON a.AssignmentID=b.AssignmentID AND a.AgreementID<>b.AgreementID WHERE a.StartDate<=COALESCE(b.EndDate,'99991231') AND b.StartDate<=COALESCE(a.EndDate,'99991231'))
+ THROW 51041,'Rental agreement dates overlap.',1;
+END;
+GO
+
+GO
+-- Migration 009: least-privilege application role; no login or credentials.
+IF DATABASE_PRINCIPAL_ID(N'CarrrAppRole') IS NULL CREATE ROLE CarrrAppRole AUTHORIZATION dbo;
+GO
+GRANT SELECT ON dbo.Vehicles TO CarrrAppRole;
+GRANT SELECT ON dbo.Drivers TO CarrrAppRole;
+GRANT SELECT ON dbo.DriverAssignments TO CarrrAppRole;
+GRANT SELECT ON dbo.RentalAgreements TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleDailyRecords TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleExpenses TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleExpensePayments TO CarrrAppRole;
+GRANT SELECT,INSERT,UPDATE ON dbo.VehicleExpenseAllocations TO CarrrAppRole;
+GRANT SELECT,INSERT ON dbo.DriverManualTransactions TO CarrrAppRole;
+DENY UPDATE,DELETE ON dbo.DriverManualTransactions TO CarrrAppRole;
+DENY DELETE ON dbo.VehicleDailyRecords TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_DriverManualBalances TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_DailyVehiclePerformance TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_WeeklyDriverKPIs TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_MonthlyDriverKPIs TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_VehicleMaintenanceHistory TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_MonthlyVehicleExpenses TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_MonthlyVehicleFinancials TO CarrrAppRole;
+GRANT SELECT ON dbo.vw_FleetDashboard TO CarrrAppRole;
+GRANT SELECT ON dbo.fn_DriverAttendance TO CarrrAppRole;
+GRANT SELECT ON dbo.fn_WeeklyAttendanceKPIs TO CarrrAppRole;
+GO
+-- Provision a dedicated database user separately; never grant db_owner.
+-- Master data writes remain administrator-only until API workflows are designed.
+
+PRINT 'Carrr V1 setup through migration 009 completed.';
+GO
