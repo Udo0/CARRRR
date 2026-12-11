@@ -91,6 +91,18 @@ GO
     This migration does not infer historical collections.
 */
 
+-- Legacy daily-record compatibility (empty table required).
+IF DB_NAME()<>N'CarrrDB_RestoreCheck' THROW 52010,'Wrong database',1;
+IF EXISTS(SELECT 1 FROM dbo.VehicleDailyRecords) THROW 52011,'Historical records require explicit mapping',1;
+GO
+IF COL_LENGTH(N'dbo.VehicleDailyRecords',N'AgreementID') IS NULL
+ ALTER TABLE dbo.VehicleDailyRecords ADD AgreementID int NULL CONSTRAINT FK_DailyRecords_Agreements REFERENCES dbo.RentalAgreements(AgreementID);
+IF COL_LENGTH(N'dbo.VehicleDailyRecords',N'RentDue') IS NULL
+ ALTER TABLE dbo.VehicleDailyRecords ADD RentDue decimal(10,2) NOT NULL CONSTRAINT DF_VehicleDailyRecords_RentDue DEFAULT(0) CONSTRAINT CK_VehicleDailyRecords_RentDue CHECK(RentDue>=0);
+IF COL_LENGTH(N'dbo.VehicleDailyRecords',N'RentResponsibility') IS NULL
+ ALTER TABLE dbo.VehicleDailyRecords ADD RentResponsibility nvarchar(20) NOT NULL CONSTRAINT DF_VehicleDailyRecords_RentResponsibility DEFAULT(N'Driver') CONSTRAINT CK_VehicleDailyRecords_RentResponsibility CHECK(RentResponsibility IN(N'Driver',N'Company'));
+GO
+
 SET XACT_ABORT ON;
 GO
 
