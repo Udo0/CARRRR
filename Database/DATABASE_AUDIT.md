@@ -23,9 +23,9 @@ Earlier development work also contained an automatically derived `vw_DriverBalan
 
 ## Known design limitations to resolve
 
-### 1. Actual daily collection is not stored directly
+### 1. Daily rent collection and shortfall reconciliation
 
-`VehicleDailyRecords` currently stores `RentDue` and `RentResponsibility`, but does not contain an `AmountPaid` column. The application/database design still needs a clear way to distinguish rent expected from money actually collected and to allocate payments to the relevant date or agreement.
+The feature branch adds `AmountPaid` to `VehicleDailyRecords`, limits it to the daily `RentDue`, and automatically posts the shortfall to the driver ledger. A daily override changes only that day's `RentDue`; it does not change `RentalAgreements.DailyRent`. Later edits append only the balancing difference to the linked daily-rent ledger source. This is implemented in the feature branch but still requires SQL Server runtime testing before merge. Existing rows receive `AmountPaid = 0`; historical collections are not inferred.
 
 ### 2. Daily record and agreement consistency
 
@@ -41,7 +41,7 @@ The reserve ledger supports contributions linked to daily records and withdrawal
 
 ### 5. Existing database upgrade
 
-The migration in `Migrations/` addresses the former unique owner index only. It does not migrate the old automatic driver-balance view to the manual ledger. Existing databases require a separately reviewed migration plan before the new manual-ledger view is treated as authoritative.
+Migration 001 addresses the former unique owner index. Migration 002 adds daily collection and automatic shortfall reconciliation; it does not migrate the old automatic driver-balance view to the manual ledger. Existing databases require a separately reviewed migration plan before the new manual-ledger view is treated as authoritative.
 
 ## Repository classification
 
