@@ -19,6 +19,7 @@ DECLARE @DailyRecordID INT;
 DECLARE @NetDebt DECIMAL(10,2);
 DECLARE @LedgerRows INT;
 DECLARE @ErrorCaught BIT = 0;
+DECLARE @OriginalAgreementRate DECIMAL(10,2);
 
 SELECT TOP (1)
     @VehicleID = da.VehicleID,
@@ -32,6 +33,9 @@ ORDER BY ra.StartDate DESC;
 
 IF @VehicleID IS NULL OR @AgreementID IS NULL OR @DriverID IS NULL
     THROW 51100, 'Test fixture missing: expected an agreement active on 2026-12-12.', 1;
+
+SELECT @OriginalAgreementRate = DailyRent
+FROM dbo.RentalAgreements WHERE AgreementID = @AgreementID;
 
 IF EXISTS
 (
@@ -81,7 +85,7 @@ IF @NetDebt <> 0.00
     THROW 51103, 'Test failed: 500 due / 500 paid must leave zero daily debt.', 1;
 
 IF (SELECT DailyRent FROM dbo.RentalAgreements WHERE AgreementID = @AgreementID)
-   <> (SELECT DailyRent FROM dbo.RentalAgreements WHERE AgreementID = @AgreementID)
+   <> @OriginalAgreementRate
     THROW 51104, 'Agreement daily rate unexpectedly changed.', 1;
 
 -- Restore due to 600, record 450 collected: debt must become 150.
