@@ -735,6 +735,43 @@ GO
    Editing a daily record posts only the difference; it never
    duplicates the full shortfall.
    ========================================================= */
+CREATE OR ALTER TRIGGER dbo.trg_RentalAgreements_ProtectDailyRecords
+ON dbo.RentalAgreements
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted i
+        JOIN deleted d ON d.AgreementID=i.AgreementID
+        JOIN dbo.VehicleDailyRecords r ON r.AgreementID=i.AgreementID
+        WHERE i.AssignmentID<>d.AssignmentID
+           OR r.RecordDate<i.StartDate
+           OR (i.EndDate IS NOT NULL AND r.RecordDate>i.EndDate)
+    )
+        THROW 51003, 'Agreement update conflicts with existing daily records.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_DriverAssignments_ProtectDailyRecords
+ON dbo.DriverAssignments
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted i
+        JOIN deleted d ON d.AssignmentID=i.AssignmentID
+        JOIN dbo.RentalAgreements a ON a.AssignmentID=i.AssignmentID
+        JOIN dbo.VehicleDailyRecords r ON r.AgreementID=a.AgreementID
+        WHERE i.DriverID<>d.DriverID OR i.VehicleID<>d.VehicleID
+           OR r.RecordDate<CONVERT(date,i.StartDateTime)
+           OR (i.EndDateTime IS NOT NULL AND r.RecordDate>CONVERT(date,i.EndDateTime))
+    )
+        THROW 51004, 'Assignment update conflicts with existing daily records.', 1;
+END;
+GO
+
 CREATE OR ALTER TRIGGER dbo.trg_VehicleDailyRecords_ReconcileRentShortfall
 ON dbo.VehicleDailyRecords
 AFTER INSERT, UPDATE
