@@ -1,5 +1,7 @@
 # Carrr Database Production-Readiness Review
 
+> Historical audit of the pre-V1 baseline, not current release status. See the root README and REPORTING_SCOPE.md for implemented changes, deferred scope and remaining verification.
+
 **Review baseline:** `main` at `f582cf0dae93ece9400a5a898eb69888d9c8802f`  
 **Review date:** 2026-12-11  
 **Review type:** Static review of the committed SQL scripts, repository documentation, migration, and current branch list.  
