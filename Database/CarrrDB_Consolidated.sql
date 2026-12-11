@@ -760,6 +760,21 @@ BEGIN
         THROW 51001, 'A driver-responsible daily record must reference a rental agreement with an assigned driver.', 1;
     END;
 
+    -- Validate every supplied agreement against the vehicle and effective dates.
+    IF EXISTS
+    (
+        SELECT 1
+        FROM inserted AS i
+        INNER JOIN dbo.RentalAgreements AS ra ON ra.AgreementID = i.AgreementID
+        INNER JOIN dbo.DriverAssignments AS da ON da.AssignmentID = ra.AssignmentID
+        WHERE da.VehicleID <> i.VehicleID
+           OR i.RecordDate < ra.StartDate
+           OR (ra.EndDate IS NOT NULL AND i.RecordDate > ra.EndDate)
+           OR i.RecordDate < CONVERT(date, da.StartDateTime)
+           OR (da.EndDateTime IS NOT NULL AND i.RecordDate > CONVERT(date, da.EndDateTime))
+    )
+        THROW 51002, 'Daily record vehicle or date does not match its agreement and assignment.', 1;
+
     DECLARE @Affected TABLE
     (
         DailyRecordID INT NOT NULL PRIMARY KEY
