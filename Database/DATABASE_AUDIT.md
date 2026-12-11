@@ -40,9 +40,9 @@ The intended Carrr workflow discussed for this project is manual balance entry r
 
 The agreed daily workflow needs to distinguish the rent expected for that date from the amount actually received. A daily record therefore needs an explicit collected/paid amount (with a clear rule for company-off and driver-off days), or a documented payment-allocation design that links payments to individual daily records. The current `DriverPayments` table is not linked to a daily record.
 
-### 3. One managed vehicle per owner is enforced
+### 3. Multiple managed vehicles per owner are a confirmed requirement
 
-The filtered unique index `UX_Vehicles_OwnerID` allows only one vehicle row for each non-null `OwnerID`. This means one external owner cannot have multiple managed vehicles. Confirm whether that is a real business rule; if not, this uniqueness constraint should be removed in a controlled schema revision.
+The project owner confirmed that one external owner may have multiple managed vehicles. The old filtered unique index `UX_Vehicles_OwnerID` conflicts with that rule. The revised installer therefore uses a non-unique `IX_Vehicles_OwnerID` lookup index, while a separate migration drops the old unique index from existing databases. The `OwnerID` foreign key and ownership-type check remain in place.
 
 ### 4. Daily record / agreement consistency needs stronger validation
 
@@ -60,7 +60,7 @@ The reserve ledger supports contributions linked to daily records and withdrawal
 
 1. Confirm the intended manual driver-balance ledger as the single source of truth.
 2. Define how daily actual collections are stored and how they relate to driver payments.
-3. Confirm whether an external owner may have multiple managed vehicles.
+3. Remove the one-vehicle-per-owner unique index in the installer and migrate existing databases to a non-unique lookup index.
 4. Add integrity validation for the vehicle, assignment, agreement, and daily-record date relationship.
 5. Define expense payment/allocation reconciliation and reserve correction rules.
 6. Produce a revised, repeatable SQL Server install script and a separate migration script; preserve the existing scripts as history until the new version is tested.
