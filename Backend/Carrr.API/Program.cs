@@ -17,6 +17,7 @@ builder.Services.AddDbContext<CarrrDbContext>(options =>
     options.UseSqlServer(connectionString));
 
 builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
+builder.Services.AddScoped<IAssignmentRepository, AssignmentRepository>();
 builder.Services.AddScoped<IDriverRepository, DriverRepository>();
 var app = builder.Build();
 
