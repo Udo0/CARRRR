@@ -10,4 +10,13 @@ public interface IVehicleRepository
     Task<VehicleDto?> GetByIdAsync(
         int id,
         CancellationToken cancellationToken = default);
+
+    Task<VehicleDto> CreateAsync(
+        VehicleRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<VehicleDto?> UpdateAsync(
+        int id,
+        VehicleRequest request,
+        CancellationToken cancellationToken = default);
 }

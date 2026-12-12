@@ -1,3 +1,4 @@
+using Carrr.Application.DTOs;
 using Carrr.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,9 +31,50 @@ public class VehiclesController : ControllerBase
         var vehicle = await _repository.GetByIdAsync(
             id, cancellationToken);
 
-        if (vehicle is null)
-            return NotFound();
+        return vehicle is null
+            ? NotFound()
+            : Ok(vehicle);
+    }
 
-        return Ok(vehicle);
+    [HttpPost]
+    public async Task<IActionResult> CreateVehicle(
+        VehicleRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var vehicle = await _repository.CreateAsync(
+                request, cancellationToken);
+
+            return CreatedAtAction(
+                nameof(GetVehicle),
+                new { id = vehicle.VehicleId },
+                vehicle);
+        }
+        catch (DuplicateVehicleException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateVehicle(
+        int id,
+        VehicleRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var vehicle = await _repository.UpdateAsync(
+                id, request, cancellationToken);
+
+            return vehicle is null
+                ? NotFound()
+                : Ok(vehicle);
+        }
+        catch (DuplicateVehicleException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
     }
 }
