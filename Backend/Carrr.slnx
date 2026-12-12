@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Carrr.API/Carrr.API.csproj" />
+  <Project Path="Carrr.Application/Carrr.Application.csproj" />
+  <Project Path="Carrr.Domain/Carrr.Domain.csproj" />
+  <Project Path="Carrr.Infrastructure/Carrr.Infrastructure.csproj" />
+  <Project Path="Carrr.Tests/Carrr.Tests.csproj" />
+</Solution>
