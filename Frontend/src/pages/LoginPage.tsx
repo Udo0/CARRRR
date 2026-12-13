@@ -1,0 +1,193 @@
+
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import axios from 'axios'
+import {
+  CarFront,
+  ShieldCheck,
+  Lock,
+  Eye,
+  EyeOff,
+  UserRound,
+  ArrowRight,
+} from 'lucide-react'
+
+import { login } from '../api/auth'
+import type { LoginResponse } from '../types/auth'
+
+interface Props {
+  onLogin: (session: LoginResponse) => void
+}
+
+export default function LoginPage({ onLogin }: Props) {
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault()
+
+    if (loading) return
+
+    setError('')
+    setLoading(true)
+
+    try {
+      const session = await login(password)
+      setPassword('')
+      onLogin(session)
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const status = err.response?.status
+
+        if (status === 401) {
+          setError('Incorrect password.')
+        } else if (status === 429) {
+          setError('Too many attempts. Try again in one minute.')
+        } else {
+          setError('Unable to connect. Please try again.')
+        }
+      } else {
+        setError('An unexpected error occurred.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f5f7f4] flex flex-col">
+
+      <header className="bg-white border-b border-brand-100 px-6 md:px-12 py-5 flex items-center justify-between">
+
+        <div className="flex items-center gap-3">
+          <div className="bg-brand-700 text-white p-3 rounded-xl">
+            <CarFront size={28} />
+          </div>
+
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-brand-700">
+              Carrr
+            </h1>
+            <p className="text-[10px] tracking-[0.2em] text-gray-500">
+              FLEET MANAGEMENT
+            </p>
+          </div>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-2 text-sm text-brand-700">
+          <ShieldCheck size={18} />
+          Owner Portal
+        </div>
+
+      </header>
+
+      <div className="flex-1 flex items-center justify-center px-5 py-12">
+
+        <section className="w-full max-w-md bg-white border border-brand-100 rounded-2xl p-8 sm:p-10 shadow-sm">
+
+          <div className="text-center mb-8">
+
+            <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-brand-50 flex items-center justify-center">
+              <ShieldCheck size={32} className="text-brand-700" />
+            </div>
+
+            <h2 className="text-3xl font-semibold tracking-tight text-brand-900">
+              Welcome back
+            </h2>
+
+            <p className="text-gray-500 mt-2 text-sm">
+              Sign in to manage your fleet.
+            </p>
+
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+
+            <div>
+              <label className="block text-sm font-medium mb-2">
+                Account
+              </label>
+
+              <div className="flex items-center gap-3 bg-brand-50 border border-brand-100 rounded-lg p-3.5">
+                <UserRound size={18} className="text-brand-700" />
+                <span className="text-sm">Owner</span>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="block text-sm font-medium mb-2"
+              >
+                Password
+              </label>
+
+              <div className="flex items-center gap-3 border border-brand-100 rounded-lg p-3.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-50">
+
+                <Lock size={18} className="text-gray-500 shrink-0" />
+
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  required
+                  className="w-full min-w-0 bg-transparent outline-none text-sm text-brand-900"
+                />
+
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="text-gray-500 hover:text-brand-700"
+                >
+                  {showPassword
+                    ? <EyeOff size={18} />
+                    : <Eye size={18} />}
+                </button>
+
+              </div>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm"
+              >
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 bg-brand-700 hover:bg-brand-600 text-white rounded-lg py-3.5 font-semibold transition-colors disabled:opacity-50"
+            >
+              {loading ? 'Signing in...' : 'Sign in'}
+              {!loading && <ArrowRight size={18} />}
+            </button>
+
+          </form>
+
+          <div className="border-t border-brand-100 mt-8 pt-5 flex items-center justify-center gap-2 text-xs text-gray-500">
+            <ShieldCheck size={15} />
+            Authorized owner access only
+          </div>
+
+        </section>
+
+      </div>
+
+      <footer className="border-t border-brand-100 py-5 px-6 text-center text-xs text-gray-500">
+        Carrr © {new Date().getFullYear()} — Fleet & Rental Management
+      </footer>
+
+    </main>
+  )
+}
