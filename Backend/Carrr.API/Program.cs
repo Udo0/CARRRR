@@ -23,6 +23,9 @@ builder.Services.AddScoped<IDriverRepository, DriverRepository>();
 builder.Services.AddScoped<IDailyRecordRepository, DailyRecordRepository>();
 builder.Services.AddScoped<IDebtRepository, DebtRepository>();
 builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
+builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
+builder.Services.AddScoped<IOperationsDashboardRepository,
+    OperationsDashboardRepository>();
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
