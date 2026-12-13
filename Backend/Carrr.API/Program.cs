@@ -21,6 +21,7 @@ builder.Services.AddScoped<IAssignmentRepository, AssignmentRepository>();
 builder.Services.AddScoped<IAgreementRepository, AgreementRepository>();
 builder.Services.AddScoped<IDriverRepository, DriverRepository>();
 builder.Services.AddScoped<IDailyRecordRepository, DailyRecordRepository>();
+builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
