@@ -1,4 +1,6 @@
 # Carrr
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FUdo0%2FCARRRR.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2FUdo0%2FCARRRR?ref=badge_shield)
+
 
 Mobile-first rental fleet management system designed around real daily vehicle operations.
 
@@ -57,3 +59,7 @@ The project owner reported successful basic rent, ledger, expense, reporting and
 
 Use synthetic fixtures only. Never commit credentials, real operational records or database backups. Earlier repository history may contain operational identifiers; current-file cleanup does not remove historical copies.
 
+
+
+## License
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FUdo0%2FCARRRR.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2FUdo0%2FCARRRR?ref=badge_large)
