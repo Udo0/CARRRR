@@ -26,6 +26,9 @@ builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
 builder.Services.AddScoped<IOperationsDashboardRepository,
     OperationsDashboardRepository>();
+builder.Services.AddScoped<
+    IRevenueForecastRepository,
+    RevenueForecastRepository>();
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
