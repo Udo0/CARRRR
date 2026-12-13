@@ -74,7 +74,7 @@ jobs:
           docker cp Database carrr-sql:/tmp/Database
           sql() { docker exec -e SQLCMDPASSWORD carrr-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -i "$1"; }
           sql /tmp/Database/CarrrDB_Consolidated.sql
-          sql /tmp/Database/Migrations/010_Revenue_Forecasting.sql
+          docker exec -e SQLCMDPASSWORD carrr-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d CarrrDB -i /tmp/Database/Migrations/010_Revenue_Forecasting.sql
           sql /tmp/Database/Testing/CarrrDB_Test_Setup.sql
           for test in Daily_Rent_Collection_Tests Expense_Integrity_Tests Financial_Ledger_Protection_Tests Reporting_Accuracy_Tests Reporting_Release_Smoke_Tests V1_Integrity_Release_Check; do
             sql "/tmp/Database/Testing/$test.sql"
