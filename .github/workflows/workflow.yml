@@ -1,0 +1,139 @@
+name: Carrr CI
+on:
+  pull_request:
+    branches: [development, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  branch-policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Only development may release to main
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ "$EVENT" == pull_request && "$BASE" == main ]]; then
+            [[ "$HEAD" == development && "$SOURCE" == "$REPO" ]]
+          fi
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet restore Backend/Carrr.slnx
+      - run: dotnet build Backend/Carrr.slnx -c Release --no-restore
+      - run: dotnet test Backend/Carrr.slnx -c Release --no-build --logger trx
+
+  database-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SQLCMDPASSWORD: 'Carrr_CI_Only!2026'
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:5080
+      ConnectionStrings__CarrrDB: 'Server=127.0.0.1,1433;Database=CarrrDB;User Id=sa;Password=Carrr_CI_Only!2026;TrustServerCertificate=True'
+      Jwt__Key: 'CI-only-signing-key-not-for-production-2026'
+      Jwt__Issuer: CarrrCI
+      Jwt__Audience: CarrrCI
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Start disposable SQL Server
+        run: |
+          docker run -d --name carrr-sql -p 127.0.0.1:1433:1433 \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$SQLCMDPASSWORD" \
+            mcr.microsoft.com/mssql/server:2025-latest
+          for i in {1..60}; do
+            if docker exec -e SQLCMDPASSWORD carrr-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"; then exit 0; fi
+            sleep 3
+          done
+          docker logs carrr-sql
+          exit 1
+      - name: Install schemas and run SQL assertions
+        run: |
+          docker cp Database carrr-sql:/tmp/Database
+          sql() { docker exec -e SQLCMDPASSWORD carrr-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -i "$1"; }
+          sql /tmp/Database/CarrrDB_Consolidated.sql
+          docker exec -e SQLCMDPASSWORD carrr-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d CarrrDB -i /tmp/Database/Migrations/010_Revenue_Forecasting.sql
+          sql /tmp/Database/Testing/CarrrDB_Test_Setup.sql
+          for test in Daily_Rent_Collection_Tests Expense_Integrity_Tests Financial_Ledger_Protection_Tests Reporting_Accuracy_Tests Reporting_Release_Smoke_Tests V1_Integrity_Release_Check; do
+            sql "/tmp/Database/Testing/$test.sql"
+          done
+      - name: Build and start API
+        run: |
+          dotnet build Backend/Carrr.API/Carrr.API.csproj -c Release
+          dotnet run --project Backend/Carrr.API/Carrr.API.csproj -c Release --no-build --no-launch-profile > api.log 2>&1 &
+          for i in {1..40}; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5080/api/vehicles || true)
+            if [[ "$status" == 401 ]]; then exit 0; fi
+            sleep 2
+          done
+          cat api.log
+          exit 1
+      - name: Authenticated database-backed API smoke test
+        run: |
+          token=$(python - <<'PY'
+          import os, json, base64, hmac, hashlib, time
+          def enc(x):
+              return base64.urlsafe_b64encode(json.dumps(x,separators=(',',':')).encode()).rstrip(b'=')
+          msg=enc({'alg':'HS256','typ':'JWT'})+b'.'+enc({'sub':'owner','iss':os.environ['Jwt__Issuer'],'aud':os.environ['Jwt__Audience'],'exp':int(time.time())+300,'http://schemas.microsoft.com/ws/2008/06/identity/claims/role':'Owner'})
+          sig=base64.urlsafe_b64encode(hmac.new(os.environ['Jwt__Key'].encode(),msg,hashlib.sha256).digest()).rstrip(b'=')
+          print((msg+b'.'+sig).decode())
+          PY
+          )
+          curl --fail --silent --show-error -H "Authorization: Bearer $token" http://127.0.0.1:5080/api/vehicles | python -c 'import json,sys; assert isinstance(json.load(sys.stdin),list)'
+      - name: Cleanup SQL
+        if: always()
+        run: docker rm -f carrr-sql || true
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  gate:
+    name: Carrr CI Gate
+    runs-on: ubuntu-24.04
+    if: always()
+    needs: [branch-policy, backend, database-api, frontend]
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [[ "$result" == success ]] || exit 1
+          done
