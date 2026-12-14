@@ -1,4 +1,4 @@
-using Carrr.Application.DTOs;
+﻿using Carrr.Application.DTOs;
 using Carrr.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -76,5 +76,56 @@ public class VehiclesController : ControllerBase
         {
             return Conflict(new { message = ex.Message });
         }
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteVehicle(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var deleted = await _repository.DeleteAsync(
+                id, cancellationToken);
+
+            return deleted ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+            when (ex.InnerException is Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            return Conflict(new
+            {
+                message = "This vehicle has related records and cannot be deleted."
+            });
+        }
+    }
+
+    [HttpPatch("{id:int}/archive")]
+    public async Task<IActionResult> ArchiveVehicle(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var updated = await _repository.SetArchivedAsync(
+                id, true, cancellationToken);
+
+            return updated ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPatch("{id:int}/restore")]
+    public async Task<IActionResult> RestoreVehicle(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var updated = await _repository.SetArchivedAsync(
+            id, false, cancellationToken);
+
+        return updated ? NoContent() : NotFound();
     }
 }
