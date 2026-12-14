@@ -30,7 +30,7 @@ const money = (value: number) =>
   }).format(value)
 
 export default function DashboardPage() {
-  const today = new Date()
+  const [today] = useState(() => new Date())
 
   const [year, setYear] = useState(today.getFullYear())
   const [month, setMonth] = useState(today.getMonth() + 1)

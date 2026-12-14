@@ -20,6 +20,7 @@ interface Props {
 }
 
 export default function LoginPage({ onLogin }: Props) {
+  const [copyrightYear] = useState(() => new Date().getFullYear())
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -185,7 +186,7 @@ export default function LoginPage({ onLogin }: Props) {
       </div>
 
       <footer className="border-t border-brand-100 py-5 px-6 text-center text-xs text-gray-500">
-        Carrr © {new Date().getFullYear()} — Fleet & Rental Management
+        Carrr © {copyrightYear} — Fleet & Rental Management
       </footer>
 
     </main>

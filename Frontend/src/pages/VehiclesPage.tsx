@@ -107,8 +107,6 @@ export default function VehiclesPage() {
   useEffect(() => {
     const controller = new AbortController()
 
-    setLoading(true)
-    setError('')
 
     getVehicles(controller.signal)
       .then(data => {
@@ -172,6 +170,12 @@ export default function VehiclesPage() {
     vehicle => vehicle.ownershipType === 'Company-Owned'
   ).length
 
+  function refreshVehicles() {
+    setLoading(true)
+    setError('')
+    setRefresh(value => value + 1)
+  }
+
   function openAdd() {
     setEditing(null)
     setForm({ ...emptyForm })
@@ -226,7 +230,7 @@ export default function VehiclesPage() {
       }
 
       setModalOpen(false)
-      setRefresh(value => value + 1)
+      refreshVehicles()
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
@@ -283,7 +287,7 @@ export default function VehiclesPage() {
         'Vehicle deleted successfully.'
       )
 
-      setRefresh(value => value + 1)
+      refreshVehicles()
     } catch (err) {
       setActionError(
         err instanceof ApiError
@@ -492,7 +496,7 @@ export default function VehiclesPage() {
 
           <button
             aria-label="Refresh vehicles"
-            onClick={() => setRefresh(value => value + 1)}
+            onClick={() => refreshVehicles()}
             className="border border-brand-100 rounded-lg p-3 hover:bg-brand-50"
           >
             <RefreshCw size={18} />
