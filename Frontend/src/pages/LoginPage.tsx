@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import axios from 'axios'
+import { ApiError } from '../api/client'
 import {
   CarFront,
   ShieldCheck,
@@ -40,8 +40,8 @@ export default function LoginPage({ onLogin }: Props) {
       setPassword('')
       onLogin(session)
     } catch (err) {
-      if (axios.isAxiosError(err)) {
-        const status = err.response?.status
+      if (err instanceof ApiError) {
+        const status = err.status
 
         if (status === 401) {
           setError('Incorrect password.')

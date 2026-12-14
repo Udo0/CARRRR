@@ -1,9 +1,9 @@
-﻿import { getVehicleHistory } from '../api/history'
+import { getVehicleHistory } from '../api/history'
 import type { VehicleHistory } from '../api/history'
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import axios from 'axios'
+import { ApiError } from '../api/client'
 import {
   CarFront,
   Plus,
@@ -228,16 +228,16 @@ export default function VehiclesPage() {
       setModalOpen(false)
       setRefresh(value => value + 1)
     } catch (err) {
-      if (axios.isAxiosError(err)) {
-        if (err.response?.status === 409) {
+      if (err instanceof ApiError) {
+        if (err.status === 409) {
           setFormError(
             'A vehicle with these identifiers already exists.'
           )
-        } else if (err.response?.status === 400) {
+        } else if (err.status === 400) {
           setFormError(
             'Please check all required vehicle information.'
           )
-        } else if (err.response?.status === 404) {
+        } else if (err.status === 404) {
           setFormError('Vehicle not found or cannot be edited.')
         } else {
           setFormError('Unable to save vehicle.')
@@ -286,8 +286,8 @@ export default function VehiclesPage() {
       setRefresh(value => value + 1)
     } catch (err) {
       setActionError(
-        axios.isAxiosError(err)
-          ? err.response?.data?.message ??
+        err instanceof ApiError
+          ? err.message ??
             'Unable to complete this operation. Refresh before retrying.'
           : 'An unexpected error occurred.'
       )

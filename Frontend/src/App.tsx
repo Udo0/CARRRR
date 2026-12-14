@@ -1,10 +1,13 @@
-
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import MainLayout from './layouts/MainLayout'
 
-import { api, setAccessToken } from './api/client'
+import {
+  setAccessToken,
+  setUnauthorizedHandler,
+} from './api/client'
+
 import type { LoginResponse } from './types/auth'
 
 export default function App() {
@@ -24,29 +27,24 @@ export default function App() {
   useEffect(() => {
     if (!session) return
 
+    function expireSession() {
+      setAccessToken(null)
+      setSession(null)
+    }
+
+    setUnauthorizedHandler(expireSession)
+
     const remaining =
       new Date(session.expiresAt).getTime() - Date.now()
 
-    const timer = window.setTimeout(() => {
-      setAccessToken(null)
-      setSession(null)
-    }, Math.max(0, remaining))
-
-    const interceptor = api.interceptors.response.use(
-      response => response,
-      error => {
-        if (error.response?.status === 401) {
-          setAccessToken(null)
-          setSession(null)
-        }
-
-        return Promise.reject(error)
-      }
+    const timer = window.setTimeout(
+      expireSession,
+      Math.max(0, remaining)
     )
 
     return () => {
       window.clearTimeout(timer)
-      api.interceptors.response.eject(interceptor)
+      setUnauthorizedHandler(null)
     }
   }, [session])
 
