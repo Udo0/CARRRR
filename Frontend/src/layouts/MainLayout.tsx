@@ -1,3 +1,4 @@
+﻿import VehiclesPage from '../pages/VehiclesPage'
 
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -157,7 +158,7 @@ export default function MainLayout({
         </header>
 
         <main className="p-5 md:p-8">
-          {active === 'Dashboard' ? children : (
+          {active === 'Dashboard' ? children : active === 'Vehicles' ? <VehiclesPage /> : (
             <section className="bg-white border border-brand-100 rounded-xl p-8">
               <h2 className="text-2xl font-semibold">
                 {active}
@@ -174,3 +175,4 @@ export default function MainLayout({
     </div>
   )
 }
+
