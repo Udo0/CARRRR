@@ -1,33 +1,75 @@
-﻿import VehiclesPage from '../pages/VehiclesPage'
-
-import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+
 import {
   CarFront,
   LayoutDashboard,
   Users,
+  Link2,
   FileText,
   CalendarDays,
   Wrench,
   Wallet,
+  History,
   ChartNoAxesCombined,
   Settings,
   LogOut,
-  Menu,
-  X,
   ShieldCheck,
 } from 'lucide-react'
 
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarSeparator,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useSidebar } from '@/hooks/use-sidebar'
+
 const navigation = [
-  { name: 'Dashboard', icon: LayoutDashboard },
-  { name: 'Vehicles', icon: CarFront },
-  { name: 'Drivers', icon: Users },
-  { name: 'Agreements', icon: FileText },
-  { name: 'Daily Records', icon: CalendarDays },
-  { name: 'Maintenance', icon: Wrench },
-  { name: 'Debts', icon: Wallet },
-  { name: 'Reports', icon: ChartNoAxesCombined },
-  { name: 'Settings', icon: Settings },
+  {
+    label: 'Overview',
+    items: [
+      { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+    ],
+  },
+  {
+    label: 'Fleet Management',
+    items: [
+      { name: 'Vehicles', path: '/vehicles', icon: CarFront },
+      { name: 'Drivers', path: '/drivers', icon: Users },
+      { name: 'Assignments', path: '/assignments', icon: Link2 },
+      { name: 'Agreements', path: '/agreements', icon: FileText },
+    ],
+  },
+  {
+    label: 'Operations',
+    items: [
+      { name: 'Daily Records', path: '/daily-records', icon: CalendarDays },
+      { name: 'Expenses', path: '/expenses', icon: Wrench },
+      { name: 'Driver Debts', path: '/debts', icon: Wallet },
+    ],
+  },
+  {
+    label: 'Insights',
+    items: [
+      { name: 'History', path: '/history', icon: History },
+      { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
+      { name: 'Settings', path: '/settings', icon: Settings },
+    ],
+  },
 ]
 
 interface Props {
@@ -35,144 +77,148 @@ interface Props {
   onLogout: () => void
 }
 
+function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
+  const location = useLocation()
+  const { setOpenMobile } = useSidebar()
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="p-3">
+        <Link
+          to="/dashboard"
+          onClick={() => setOpenMobile(false)}
+          className="flex items-center gap-3 overflow-hidden rounded-lg p-2"
+        >
+          <CarFront className="size-7 shrink-0" />
+          <div className="group-data-[collapsible=icon]:hidden">
+            <span className="block text-xl font-bold">Carrr</span>
+            <span className="block text-[10px] tracking-widest opacity-70">
+              FLEET MANAGEMENT
+            </span>
+          </div>
+        </Link>
+      </SidebarHeader>
+
+      <SidebarSeparator />
+
+      <SidebarContent>
+        {navigation.map(group => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>
+              {group.label}
+            </SidebarGroupLabel>
+
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map(item => {
+                  const Icon = item.icon
+                  const active = location.pathname === item.path
+
+                  return (
+                    <SidebarMenuItem key={item.path}>
+                      <SidebarMenuButton
+                        isActive={active}
+                        tooltip={item.name}
+                        className="min-h-11"
+                        render={
+                          <Link
+                            to={item.path}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={() => setOpenMobile(false)}
+                          />
+                        }
+                      >
+                        <Icon />
+                        <span>{item.name}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+
+      <SidebarSeparator />
+
+      <SidebarFooter className="p-3">
+        <div className="flex items-center gap-3 overflow-hidden p-2">
+          <ShieldCheck className="size-6 shrink-0" />
+          <div className="group-data-[collapsible=icon]:hidden">
+            <p className="text-sm font-semibold">Owner</p>
+            <p className="text-xs opacity-70">Administrator</p>
+          </div>
+        </div>
+
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Sign out"
+              onClick={onLogout}
+              className="min-h-11"
+            >
+              <LogOut />
+              <span>Sign out</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  )
+}
+
+function CarrrHeader({ onLogout }: Pick<Props, 'onLogout'>) {
+  const location = useLocation()
+
+  const currentPage = navigation
+    .flatMap(group => group.items)
+    .find(item => item.path === location.pathname)
+
+  return (
+    <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b bg-background px-4 md:px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        <SidebarTrigger className="size-11" />
+
+        <h1 className="truncate text-base font-semibold">
+          {currentPage?.name ?? 'Carrr'}
+        </h1>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {import.meta.env.DEV && (
+          <Badge variant="outline">Development</Badge>
+        )}
+
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label="Sign out"
+          onClick={onLogout}
+        >
+          <LogOut />
+        </Button>
+      </div>
+    </header>
+  )
+}
+
 export default function MainLayout({
   children,
   onLogout,
 }: Props) {
-  const [active, setActive] = useState('Dashboard')
-  const [menuOpen, setMenuOpen] = useState(false)
-
   return (
-    <div className="min-h-screen bg-[#f5f7f4]">
+    <SidebarProvider>
+      <CarrrSidebar onLogout={onLogout} />
 
-      {menuOpen && (
-        <button
-          aria-label="Close navigation"
-          onClick={() => setMenuOpen(false)}
-          className="fixed inset-0 bg-black/30 z-30 lg:hidden"
-        />
-      )}
+      <SidebarInset className="min-w-0">
+        <CarrrHeader onLogout={onLogout} />
 
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-brand-100 flex flex-col transition-transform lg:translate-x-0 ${
-        menuOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}>
-
-        <div className="p-6 flex items-center gap-3 border-b border-brand-100">
-          <div className="bg-brand-700 text-white p-3 rounded-xl">
-            <CarFront size={26} />
-          </div>
-
-          <div>
-            <h1 className="text-2xl font-bold text-brand-700">
-              Carrr
-            </h1>
-            <p className="text-[10px] tracking-widest text-gray-500">
-              FLEET MANAGEMENT
-            </p>
-          </div>
-
-          <button
-            aria-label="Close menu"
-            onClick={() => setMenuOpen(false)}
-            className="lg:hidden ml-auto"
-          >
-            <X size={20} />
-          </button>
+        <div className="min-w-0 flex-1 p-4 md:p-6">
+          {children}
         </div>
-
-        <nav className="flex-1 overflow-y-auto p-4">
-          <p className="text-[11px] tracking-widest text-gray-400 px-3 mb-4">
-            WORKSPACE
-          </p>
-
-          <div className="space-y-1">
-            {navigation.map(item => {
-              const Icon = item.icon
-
-              return (
-                <button
-                  key={item.name}
-                  onClick={() => {
-                    setActive(item.name)
-                    setMenuOpen(false)
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm text-left transition-colors ${
-                    active === item.name
-                      ? 'bg-brand-50 text-brand-700 font-semibold'
-                      : 'text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  <Icon size={19} />
-                  {item.name}
-                </button>
-              )
-            })}
-          </div>
-        </nav>
-
-        <div className="border-t border-brand-100 p-5">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-full bg-brand-50 flex items-center justify-center font-bold text-brand-700">
-              O
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Owner</p>
-              <p className="text-xs text-gray-500">Administrator</p>
-            </div>
-          </div>
-
-          <button
-            onClick={onLogout}
-            className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-600 hover:bg-red-50 hover:text-red-700 rounded-lg"
-          >
-            <LogOut size={18} />
-            Sign out
-          </button>
-        </div>
-
-      </aside>
-
-      <div className="lg:ml-64">
-
-        <header className="bg-white border-b border-brand-100 h-20 flex items-center justify-between px-5 md:px-8">
-
-          <div className="flex items-center gap-3">
-            <button
-              aria-label="Open menu"
-              onClick={() => setMenuOpen(true)}
-              className="lg:hidden"
-            >
-              <Menu size={24} />
-            </button>
-
-            <h2 className="text-lg font-semibold text-brand-900">
-              {active}
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2 text-brand-700 text-sm">
-            <ShieldCheck size={18} />
-            <span className="hidden sm:inline">Owner Portal</span>
-          </div>
-
-        </header>
-
-        <main className="p-5 md:p-8">
-          {active === 'Dashboard' ? children : active === 'Vehicles' ? <VehiclesPage /> : (
-            <section className="bg-white border border-brand-100 rounded-xl p-8">
-              <h2 className="text-2xl font-semibold">
-                {active}
-              </h2>
-              <p className="text-gray-500 mt-3">
-                This module is under development.
-              </p>
-            </section>
-          )}
-        </main>
-
-      </div>
-
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
-

@@ -60,9 +60,9 @@ export default function LoginPage({ onLogin }: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-[#f5f7f4] flex flex-col">
+    <main className="min-h-dvh w-full min-w-0 bg-background flex flex-col">
 
-      <header className="bg-white border-b border-brand-100 px-6 md:px-12 py-5 flex items-center justify-between">
+      <header className="bg-white border-b border-brand-100 px-4 md:px-12 py-4 flex flex-wrap items-center justify-between gap-3">
 
         <div className="flex items-center gap-3">
           <div className="bg-brand-700 text-white p-3 rounded-xl">
@@ -86,9 +86,9 @@ export default function LoginPage({ onLogin }: Props) {
 
       </header>
 
-      <div className="flex-1 flex items-center justify-center px-5 py-12">
+      <div className="flex-1 min-w-0 flex items-center justify-center px-4 py-6 sm:py-12">
 
-        <section className="w-full max-w-md bg-white border border-brand-100 rounded-2xl p-8 sm:p-10 shadow-sm">
+        <section className="w-full min-w-0 max-w-md bg-card border border-border rounded-2xl p-5 sm:p-10 shadow-sm">
 
           <div className="text-center mb-8">
 
@@ -139,14 +139,14 @@ export default function LoginPage({ onLogin }: Props) {
                   placeholder="Enter your password"
                   autoComplete="current-password"
                   required
-                  className="w-full min-w-0 bg-transparent outline-none text-sm text-brand-900"
+                  className="flex-1 min-w-0 bg-transparent outline-none text-base text-brand-900"
                 />
 
                 <button
                   type="button"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-gray-500 hover:text-brand-700"
+                  className="shrink-0 flex size-11 items-center justify-center text-gray-500 hover:text-brand-700"
                 >
                   {showPassword
                     ? <EyeOff size={18} />
