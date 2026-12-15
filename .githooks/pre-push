@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+echo "===== CARRR PRE-PUSH PRIVACY GATE ====="
+
+if [ -n "$(git status --porcelain)" ]; then
+    echo "PUSH BLOCKED: Working tree is not clean."
+    exit 1
+fi
+
+python scripts/security/privacy_gate.py
+
+head_sha=$(git rev-parse HEAD)
+
+while read -r local_ref local_sha remote_ref remote_sha
+do
+    if [ "$local_sha" != "$head_sha" ]; then
+        echo "PUSH BLOCKED: Only the checked-out HEAD is allowed."
+        exit 1
+    fi
+done
+
+if [ "${CARRR_PRIVACY_REVIEWED:-0}" != "1" ]; then
+    echo "PUSH BLOCKED: Manual privacy review required."
+    exit 1
+fi
+
+echo "PRE-PUSH PRIVACY GATE PASSED"
