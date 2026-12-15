@@ -480,3 +480,46 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# CARRR PRIVACY PROTECTION
+
+# Private environment configuration
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.Production.json
+
+# Database files and backups
+*.bak
+*.trn
+*.mdf
+*.ldf
+*.ndf
+*.bacpac
+*.bundle
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# Credentials and certificates
+*.pem
+*.key
+*.pfx
+*.p12
+secrets.json
+credentials.json
+
+# Private business data
+[Pp]rivate[Dd]ata/
+[Pp]roduction[Dd]ata/
+[Ee]xports/
+[Bb]ackups/
+[Pp]rivate[Ss]creenshots/
+
+# Frontend generated artifacts
+Frontend/dist/
+Frontend/playwright-report/
+Frontend/test-results/
+Frontend/.auth/
