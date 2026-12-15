@@ -1,11 +1,49 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+} from 'react-router-dom'
 
-import { useEffect, useState } from 'react'
 import LoginPage from './pages/LoginPage'
-import DashboardPage from './pages/DashboardPage'
 import MainLayout from './layouts/MainLayout'
+import { Skeleton } from '@/components/ui/skeleton'
 
-import { api, setAccessToken } from './api/client'
+import {
+  setAccessToken,
+  setUnauthorizedHandler,
+} from './api/client'
+
 import type { LoginResponse } from './types/auth'
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const VehiclesPage = lazy(() => import('./pages/VehiclesPage'))
+
+function PageLoading() {
+  return (
+    <div role="status" aria-label="Loading page" className="space-y-4">
+      <Skeleton className="h-10 w-48" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-32 w-full" />
+        ))}
+      </div>
+      <Skeleton className="h-64 w-full" />
+    </div>
+  )
+}
+
+function PendingPage({ title }: { title: string }) {
+  return (
+    <section className="rounded-xl border bg-card p-6">
+      <h1 className="text-xl font-semibold">{title}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        This module is under development.
+      </p>
+    </section>
+  )
+}
 
 export default function App() {
   const [session, setSession] =
@@ -24,39 +62,60 @@ export default function App() {
   useEffect(() => {
     if (!session) return
 
+    function expireSession() {
+      setAccessToken(null)
+      setSession(null)
+    }
+
+    setUnauthorizedHandler(expireSession)
+
     const remaining =
       new Date(session.expiresAt).getTime() - Date.now()
 
-    const timer = window.setTimeout(() => {
-      setAccessToken(null)
-      setSession(null)
-    }, Math.max(0, remaining))
-
-    const interceptor = api.interceptors.response.use(
-      response => response,
-      error => {
-        if (error.response?.status === 401) {
-          setAccessToken(null)
-          setSession(null)
-        }
-
-        return Promise.reject(error)
-      }
+    const timer = window.setTimeout(
+      expireSession,
+      Math.max(0, remaining)
     )
 
     return () => {
       window.clearTimeout(timer)
-      api.interceptors.response.eject(interceptor)
+      setUnauthorizedHandler(null)
     }
   }, [session])
 
-  if (!session) {
-    return <LoginPage onLogin={handleLogin} />
-  }
-
   return (
-    <MainLayout onLogout={handleLogout}>
-      <DashboardPage />
-    </MainLayout>
+    <BrowserRouter>
+      {!session ? (
+        <Routes>
+          <Route
+            path="/login"
+            element={<LoginPage onLogin={handleLogin} />}
+          />
+          <Route
+            path="*"
+            element={<Navigate to="/login" replace />}
+          />
+        </Routes>
+      ) : (
+        <MainLayout onLogout={handleLogout}>
+          <Suspense fallback={<PageLoading />}>
+            <Routes>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/vehicles" element={<VehiclesPage />} />
+              <Route path="/drivers" element={<PendingPage title="Drivers" />} />
+              <Route path="/assignments" element={<PendingPage title="Assignments" />} />
+              <Route path="/agreements" element={<PendingPage title="Agreements" />} />
+              <Route path="/daily-records" element={<PendingPage title="Daily Records" />} />
+              <Route path="/expenses" element={<PendingPage title="Expenses" />} />
+              <Route path="/debts" element={<PendingPage title="Driver Debts" />} />
+              <Route path="/history" element={<PendingPage title="History" />} />
+              <Route path="/reports" element={<PendingPage title="Reports" />} />
+              <Route path="/settings" element={<PendingPage title="Settings" />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </Suspense>
+        </MainLayout>
+      )}
+    </BrowserRouter>
   )
 }

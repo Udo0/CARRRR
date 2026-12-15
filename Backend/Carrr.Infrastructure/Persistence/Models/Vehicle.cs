@@ -25,6 +25,10 @@ public partial class Vehicle
 
     public int? OwnerId { get; set; }
 
+    public bool IsArchived { get; set; }
+
+    public DateTime? ArchivedAt { get; set; }
+
     public virtual ICollection<DriverAssignment> DriverAssignments { get; set; } = new List<DriverAssignment>();
 
     public virtual Owner? Owner { get; set; }

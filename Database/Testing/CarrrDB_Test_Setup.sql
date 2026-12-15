@@ -63,6 +63,8 @@ BEGIN
         LicenseExpiryDate DATE NOT NULL,
         OwnershipType VARCHAR(20) NOT NULL,
         OwnerID INT NULL,
+        IsArchived BIT NOT NULL CONSTRAINT DF_Vehicles_IsArchived DEFAULT (0),
+        ArchivedAt DATETIME2 NULL,
 
         CONSTRAINT UQ_Vehicles_ChassisNumber UNIQUE (ChassisNumber),
         CONSTRAINT UQ_Vehicles_EngineNumber UNIQUE (EngineNumber),
