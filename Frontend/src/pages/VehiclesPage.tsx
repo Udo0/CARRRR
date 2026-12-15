@@ -1,3 +1,45 @@
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
+
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+
 import { getVehicleHistory } from '../api/history'
 import type { VehicleHistory } from '../api/history'
 
@@ -9,7 +51,6 @@ import {
   Plus,
   Search,
   Pencil,
-  X,
   RefreshCw,
   AlertTriangle,
   CalendarDays,
@@ -93,6 +134,10 @@ export default function VehiclesPage() {
   const [historyError, setHistoryError] = useState('')
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirmation, setConfirmation] = useState<{
+    vehicle: Vehicle
+    action: 'archive' | 'restore' | 'delete'
+  } | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -260,14 +305,6 @@ export default function VehiclesPage() {
   ) {
     if (busy) return
 
-    const name = `${vehicle.brand} ${vehicle.model} (${vehicle.licensePlate})`
-
-    const message = action === 'delete'
-      ? `Permanently delete ${name}? This cannot be undone.`
-      : `${action === 'archive' ? 'Archive' : 'Restore'} ${name}?`
-
-    if (!window.confirm(message)) return
-
     setBusy(true)
     setActionError('')
     setSuccess('')
@@ -331,17 +368,17 @@ export default function VehiclesPage() {
       {
         label: vehicle.isArchived ? 'Restore' : 'Archive',
         icon: vehicle.isArchived ? ArchiveRestore : Archive,
-        run: () => void changeVehicle(
+        run: () => setConfirmation({
           vehicle,
-          vehicle.isArchived ? 'restore' : 'archive'
-        ),
+          action: vehicle.isArchived ? 'restore' : 'archive',
+        }),
         disabled: false,
         color: 'text-amber-700',
       },
       {
         label: 'Delete',
         icon: Trash2,
-        run: () => void changeVehicle(vehicle, 'delete'),
+        run: () => setConfirmation({ vehicle, action: 'delete' }),
         disabled: false,
         color: 'text-red-600',
       },
@@ -358,7 +395,7 @@ export default function VehiclesPage() {
                 aria-label={action.label}
                 disabled={busy || loading || action.disabled}
                 onClick={action.run}
-                className={`w-[52px] h-[52px] xl:w-9 xl:h-9 flex items-center justify-center rounded-xl border border-brand-100 hover:bg-brand-50 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-500 ${action.color}`}
+                className={`w-[52px] h-[52px] xl:w-9 xl:h-9 flex items-center justify-center rounded-xl border border-border hover:bg-brand-50 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-500 ${action.color}`}
               >
                 <Icon size={20} />
               </button>
@@ -372,142 +409,161 @@ export default function VehiclesPage() {
     )
   }
 
-  const inputClass =
-    'w-full border border-brand-100 rounded-lg px-3 py-3 outline-none focus:border-brand-500 text-sm'
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6">
 
-      <div className="flex flex-wrap justify-between items-center gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-gray-500">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Fleet Management
           </p>
 
-          <h1 className="text-3xl font-semibold mt-2">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             Vehicles
           </h1>
 
-          <p className="text-sm text-gray-500 mt-2">
+          <p className="text-sm text-muted-foreground">
             Manage vehicle information and license records.
           </p>
         </div>
 
-        <button
+        <Button
+          type="button"
+          size="lg"
           onClick={openAdd}
-          className="flex items-center gap-2 bg-brand-700 hover:bg-brand-600 text-white px-5 py-3 rounded-lg font-medium text-sm"
+          className="h-10 w-full gap-2 px-4 text-sm sm:w-auto"
         >
-          <Plus size={19} />
+          <Plus className="size-4" />
           Add Vehicle
-        </button>
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           {
             label: 'Active Vehicles',
             value: active.length,
             icon: CarFront,
+            description: 'Vehicles currently in your fleet',
           },
           {
             label: 'Company-Owned',
             value: owned,
             icon: CalendarDays,
+            description: 'Active company-owned vehicles',
           },
           {
             label: 'License Alerts',
             value: alerts,
             icon: AlertTriangle,
+            description: 'Expired or expiring within 30 days',
           },
         ].map(card => {
           const Icon = card.icon
 
           return (
-            <section
-              key={card.label}
-              className="bg-white border border-brand-100 rounded-xl p-5 shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-gray-500">
+            <Card key={card.label}>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
                   {card.label}
-                </p>
+                </CardTitle>
 
-                <div className="bg-brand-50 p-3 rounded-lg text-brand-700">
-                  <Icon size={20} />
+                <div className="rounded-lg bg-muted p-2.5">
+                  <Icon className="size-5 text-foreground" />
                 </div>
-              </div>
+              </CardHeader>
 
-              <p className="text-3xl font-semibold text-brand-700 mt-3">
-                {loading || error ? 'â€”' : card.value}
-              </p>
-            </section>
+              <CardContent className="space-y-2">
+                {loading ? (
+                  <Skeleton className="h-9 w-16" />
+                ) : (
+                  <p className="text-3xl font-semibold tracking-tight tabular-nums">
+                    {error ? '-' : card.value}
+                  </p>
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                  {card.description}
+                </p>
+              </CardContent>
+            </Card>
           )
         })}
-
       </div>
 
       {actionError && (
-        <div role="alert" className="bg-red-50 text-red-700 p-4 rounded-lg">
-          {actionError}
-        </div>
+        <Alert variant="destructive" className="p-4">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
       )}
 
-      <div className="flex gap-2 border-b border-brand-100">
-        {(['active', 'archived'] as const).map(item => (
-          <button
-            key={item}
-            onClick={() => setTab(item)}
-            aria-pressed={tab === item}
-            className={`px-4 py-3 text-sm font-medium rounded-t-lg ${
-              tab === item
-                ? 'bg-brand-700 text-white'
-                : 'text-gray-600 hover:bg-brand-50'
-            }`}
-          >
-            {item === 'active'
-              ? `Active (${active.length})`
-              : `Archived (${archived.length})`}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={tab}
+        onValueChange={value => {
+          if (value === 'active' || value === 'archived') {
+            setTab(value)
+          }
+        }}
+      >
+        <TabsList className="h-10 w-full sm:w-auto">
+          <TabsTrigger value="active" className="px-4 text-sm">
+            Active ({active.length})
+          </TabsTrigger>
+
+          <TabsTrigger value="archived" className="px-4 text-sm">
+            Archived ({archived.length})
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {success && (
-        <div role="status" className="bg-brand-50 border border-brand-100 p-4 rounded-lg text-brand-700">
+        <div role="status" className="bg-brand-50 border border-border p-4 rounded-lg text-brand-700">
           {success}
         </div>
       )}
 
-      <section className="bg-white border border-brand-100 rounded-xl overflow-hidden">
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
 
-        <div className="p-5 flex items-center gap-3">
+        <div className="flex items-center gap-3 p-4">
 
-          <div className="flex items-center gap-3 border border-brand-100 rounded-lg px-3 flex-1 max-w-md">
+          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-input px-3 focus-within:ring-2 focus-within:ring-ring/30 sm:max-w-md">
             <Search size={18} className="text-gray-400" />
 
-            <input
+            <Input
               aria-label="Search vehicles"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search by brand, model or plate..."
-              className="w-full py-3 outline-none text-sm"
+              className="h-10 border-0 bg-transparent text-sm shadow-none focus-visible:ring-0"
             />
           </div>
 
-          <button
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
             aria-label="Refresh vehicles"
-            onClick={() => refreshVehicles()}
-            className="border border-brand-100 rounded-lg p-3 hover:bg-brand-50"
+            disabled={loading}
+            onClick={refreshVehicles}
+            className="size-10"
           >
-            <RefreshCw size={18} />
-          </button>
+            <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />
+          </Button>
 
         </div>
 
         {loading && (
-          <p className="p-10 text-center text-gray-500">
-            Loading vehicles...
-          </p>
+          <div
+            role="status"
+            aria-label="Loading vehicles"
+            className="space-y-3 p-5"
+          >
+            <span className="sr-only">Loading vehicles...</span>
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-16 w-full" />
+            ))}
+          </div>
         )}
 
         {error && (
@@ -519,10 +575,10 @@ export default function VehiclesPage() {
         {!loading && !error && (
           <div className="hidden xl:block overflow-x-auto pb-8">
 
-            <table className="w-full text-left text-sm whitespace-nowrap">
+            <Table className="w-full text-left text-sm whitespace-nowrap">
 
-              <thead className="bg-brand-50 text-brand-700">
-                <tr>
+              <TableHeader className="bg-muted/50 text-foreground">
+                <TableRow>
                   {[
                     'Vehicle',
                     'License Plate',
@@ -531,14 +587,14 @@ export default function VehiclesPage() {
                     'Status',
                     'Actions',
                   ].map(label => (
-                    <th key={label} className="px-5 py-4 font-medium">
+                    <TableHead key={label} className="px-5 py-4 font-medium">
                       {label}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
+                </TableRow>
+              </TableHeader>
 
-              <tbody className="divide-y divide-brand-100">
+              <TableBody className="divide-y divide-border">
 
                 {filtered.map(vehicle => {
                   const status = licenseStatus(
@@ -546,12 +602,12 @@ export default function VehiclesPage() {
                   )
 
                   return (
-                    <tr
+                    <TableRow
                       key={vehicle.vehicleId}
-                      className="hover:bg-gray-50"
+                      className="hover:bg-muted/40"
                     >
 
-                      <td className="px-5 py-4">
+                      <TableCell className="px-5 py-4">
                         <div className="flex items-center gap-3">
 
                           <div className="bg-brand-50 p-3 rounded-lg text-brand-700">
@@ -562,50 +618,53 @@ export default function VehiclesPage() {
                             <p className="font-semibold">
                               {vehicle.brand} {vehicle.model}
                             </p>
-                            <p className="text-xs text-gray-500 mt-1">
+                            <p className="text-xs text-muted-foreground mt-1">
                               {vehicle.vehicleYear ?? 'Unknown year'}
                             </p>
                           </div>
 
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="px-5 py-4 font-medium">
-                        {vehicle.licensePlate ?? 'â€”'}
-                      </td>
+                      <TableCell className="px-5 py-4 font-medium">
+                        {vehicle.licensePlate ?? '-'}
+                      </TableCell>
 
-                      <td className="px-5 py-4">
-                        {vehicle.ownershipType ?? 'â€”'}
-                      </td>
+                      <TableCell className="px-5 py-4">
+                        {vehicle.ownershipType ?? '-'}
+                      </TableCell>
 
-                      <td className="px-5 py-4">
-                        {vehicle.licenseExpiryDate ?? 'â€”'}
-                      </td>
+                      <TableCell className="px-5 py-4">
+                        {vehicle.licenseExpiryDate ?? '-'}
+                      </TableCell>
 
-                      <td className="px-5 py-4">
-                        <span className={`px-3 py-1.5 rounded-md text-xs font-medium ${status.color}`}>
-                          {status.label}
-                        </span>
-                      </td>
+                      <TableCell className="px-5 py-4">
+                        <Badge
+                          variant={vehicle.isArchived ? 'secondary' : 'outline'}
+                          className={vehicle.isArchived ? '' : status.color}
+                        >
+                          {vehicle.isArchived ? 'Archived' : status.label}
+                        </Badge>
+                      </TableCell>
 
-                      <td className="px-5 py-4">
+                      <TableCell className="px-5 py-4">
                         <VehicleActions vehicle={vehicle} />
-                      </td>
+                      </TableCell>
 
-                    </tr>
+                    </TableRow>
                   )
                 })}
 
                 {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="p-10 text-center text-gray-500">
+                  <TableRow>
+                    <TableCell colSpan={6} className="p-10 text-center text-muted-foreground">
                       No vehicles found.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
 
           </div>
         )}
@@ -618,9 +677,9 @@ export default function VehiclesPage() {
             const status = licenseStatus(vehicle.licenseExpiryDate)
 
             return (
-              <article
+              <Card
                 key={vehicle.vehicleId}
-                className="bg-white border border-brand-100 rounded-2xl p-4 shadow-sm min-w-0"
+                className="min-w-0 gap-3 p-4"
               >
                 <div className="flex items-center gap-3">
                   <div className="bg-brand-50 text-brand-700 p-4 rounded-xl">
@@ -630,70 +689,142 @@ export default function VehiclesPage() {
                     <h3 className="font-semibold break-words">
                       {vehicle.brand} {vehicle.model}
                     </h3>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       {vehicle.vehicleYear} - {vehicle.ownershipType}
                     </p>
                   </div>
                 </div>
 
-                <div className="space-y-3 my-4 border-y border-brand-100 py-4 text-sm">
+                <div className="space-y-3 my-4 border-y border-border py-4 text-sm">
                   <div className="flex justify-between gap-2">
-                    <span className="text-gray-500">License Plate</span>
+                    <span className="text-muted-foreground">License Plate</span>
                     <span className="font-medium break-all">{vehicle.licensePlate ?? '-'}</span>
                   </div>
 
                   <div className="flex justify-between gap-2">
-                    <span className="text-gray-500">License Expiry</span>
+                    <span className="text-muted-foreground">License Expiry</span>
                     <span>{vehicle.licenseExpiryDate ?? '-'}</span>
                   </div>
 
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-gray-500">Status</span>
-                    <span className={`px-3 py-1 rounded-lg text-xs ${status.color}`}>
+                    <span className="text-muted-foreground">Status</span>
+                    <Badge
+                      variant={vehicle.isArchived ? 'secondary' : 'outline'}
+                      className={vehicle.isArchived ? '' : status.color}
+                    >
                       {vehicle.isArchived ? 'Archived' : status.label}
-                    </span>
+                    </Badge>
                   </div>
                 </div>
 
                 <VehicleActions vehicle={vehicle} />
-              </article>
+              </Card>
             )
           })}
 
           {filtered.length === 0 && (
-            <p className="text-center text-gray-500 p-6">
+            <p className="text-center text-muted-foreground p-6">
               No vehicles found.
             </p>
           )}
         </div>
       )}
 
-      {(selected || historyId !== null) && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="vehicle-details-title"
-            className="bg-white w-full max-w-3xl rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto"
-          >
-            <header className="flex justify-between items-center border-b border-brand-100 p-5">
-              <h2 id="vehicle-details-title" className="text-xl font-semibold">
-                {selected ? 'Vehicle Details' : 'Vehicle History'}
-              </h2>
-              <button
-                aria-label="Close details"
-                onClick={() => {
-                  setSelected(null)
-                  setHistoryId(null)
-                  setHistory(null)
-                }}
-                className="p-3 rounded-lg hover:bg-brand-50"
-              >
-                <X size={22} />
-              </button>
-            </header>
 
-            <div className="p-5 space-y-4">
+      <AlertDialog
+        open={confirmation !== null}
+        onOpenChange={open => {
+          if (!open && !busy) setConfirmation(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-semibold">
+              {confirmation?.action === 'delete'
+                ? 'Permanently delete vehicle?'
+                : confirmation?.action === 'archive'
+                  ? 'Archive vehicle?'
+                  : 'Restore vehicle?'}
+            </AlertDialogTitle>
+
+            <AlertDialogDescription className="text-sm">
+              {confirmation && (
+                <>
+                  {confirmation.vehicle.brand}{' '}
+                  {confirmation.vehicle.model}{' '}
+                  ({confirmation.vehicle.licensePlate ?? '-'})
+                  {'. '}
+                  {confirmation.action === 'delete'
+                    ? 'This action cannot be undone.'
+                    : confirmation.action === 'archive'
+                      ? 'This vehicle will move to the archived fleet.'
+                      : 'This vehicle will return to the active fleet.'}
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              Cancel
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              type="button"
+              variant={
+                confirmation?.action === 'delete'
+                  ? 'destructive'
+                  : 'default'
+              }
+              disabled={busy || !confirmation}
+              onClick={async () => {
+                if (!confirmation || busy) return
+
+                const { vehicle, action } = confirmation
+
+                await changeVehicle(vehicle, action)
+                setConfirmation(null)
+              }}
+            >
+              {busy
+                ? 'Processing...'
+                : confirmation?.action === 'delete'
+                  ? 'Delete Vehicle'
+                  : confirmation?.action === 'archive'
+                    ? 'Archive Vehicle'
+                    : 'Restore Vehicle'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={selected !== null || historyId !== null}
+        onOpenChange={open => {
+          if (!open) {
+            setSelected(null)
+            setHistoryId(null)
+            setHistory(null)
+            setHistoryError('')
+          }
+        }}
+      >
+        <DialogContent
+          className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-3xl"
+        >
+          <DialogHeader className="pr-8">
+            <DialogTitle className="text-lg font-semibold">
+              {selected ? 'Vehicle Details' : 'Vehicle History'}
+            </DialogTitle>
+
+            <DialogDescription>
+              {selected
+                ? 'Review vehicle information and license records.'
+                : 'Review assignments, agreements, daily records and expenses.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="min-w-0 space-y-4 overflow-y-auto p-1">
               {selected && (
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {[
@@ -708,8 +839,8 @@ export default function VehiclesPage() {
                     ['Status', selected.isArchived ? 'Archived' : 'Active'],
                     ['Archived At', selected.archivedAt],
                   ].map(([label, value]) => (
-                    <div key={label} className="bg-brand-50 rounded-xl p-4">
-                      <dt className="text-xs text-gray-500">{label}</dt>
+                    <div key={label} className="rounded-lg border border-border bg-muted/30 p-4">
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
                       <dd className="font-medium mt-1 break-all">{value ?? '-'}</dd>
                     </div>
                   ))}
@@ -736,21 +867,21 @@ export default function VehiclesPage() {
                     ['Daily Records', history.dailyRecords],
                     ['Expenses', history.expenses],
                   ] as const).map(([label, records]) => (
-                    <details key={label} className="border border-brand-100 rounded-xl p-4">
+                    <details key={label} className="rounded-lg border border-border p-4">
                       <summary className="font-medium cursor-pointer text-brand-700">
                         {label} ({records.length})
                       </summary>
 
                       <div className="space-y-3 mt-4">
                         {records.length === 0 && (
-                          <p className="text-sm text-gray-500">No records.</p>
+                          <p className="text-sm text-muted-foreground">No records.</p>
                         )}
 
                         {records.map((record, index) => (
-                          <dl key={index} className="bg-gray-50 p-3 rounded-lg space-y-2">
+                          <dl key={index} className="space-y-2 rounded-lg bg-muted/40 p-3">
                             {Object.entries(record).map(([key, value]) => (
                               <div key={key} className="text-sm">
-                                <dt className="text-gray-500 capitalize">
+                                <dt className="text-muted-foreground capitalize">
                                   {key.replace(/([A-Z])/g, ' $1')}
                                 </dt>
                                 <dd className="font-medium break-words whitespace-pre-wrap">
@@ -769,47 +900,35 @@ export default function VehiclesPage() {
                 </>
               )}
             </div>
-          </section>
-        </div>
-      )}
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        </DialogContent>
+      </Dialog>
 
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="vehicle-form-title"
-            className="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto"
-          >
+      <Dialog
+        open={modalOpen}
+        onOpenChange={open => {
+          if (!saving) setModalOpen(open)
+        }}
+      >
+        <DialogContent
+          showCloseButton={!saving}
+          className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-2xl"
+        >
+          <DialogHeader className="pr-8">
+            <DialogTitle className="text-lg font-semibold">
+              {editing === null
+                ? 'Add New Vehicle'
+                : 'Edit Vehicle'}
+            </DialogTitle>
 
-            <header className="flex justify-between items-center border-b border-brand-100 p-6">
+            <DialogDescription>
+              Company-owned vehicle information
+            </DialogDescription>
+          </DialogHeader>
 
-              <div>
-                <h2 id="vehicle-form-title" className="text-xl font-semibold">
-                  {editing === null
-                    ? 'Add New Vehicle'
-                    : 'Edit Vehicle'}
-                </h2>
+          <form onSubmit={handleSubmit} className="min-w-0 space-y-5 overflow-y-auto p-1">
 
-                <p className="text-sm text-gray-500 mt-1">
-                  Company-owned vehicle information
-                </p>
-              </div>
-
-              <button
-                aria-label="Close form"
-                disabled={saving}
-                onClick={() => setModalOpen(false)}
-              >
-                <X size={22} />
-              </button>
-
-            </header>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
                 {([
                   ['brand', 'Brand', 50],
@@ -821,11 +940,11 @@ export default function VehiclesPage() {
 
                   <label key={key} className="block">
 
-                    <span className="block text-sm font-medium mb-2">
+                    <span className="mb-2 block text-sm font-medium text-foreground">
                       {label}
                     </span>
 
-                    <input
+                    <Input
                       required
                       maxLength={maxLength}
                       value={form[key]}
@@ -833,18 +952,18 @@ export default function VehiclesPage() {
                         ...previous,
                         [key]: e.target.value,
                       }))}
-                      className={inputClass}
+                      className="h-10 text-sm"
                     />
 
                   </label>
                 ))}
 
                 <label className="block">
-                  <span className="block text-sm font-medium mb-2">
+                  <span className="mb-2 block text-sm font-medium text-foreground">
                     Model Year
                   </span>
 
-                  <input
+                  <Input
                     type="number"
                     required
                     min={1900}
@@ -854,16 +973,16 @@ export default function VehiclesPage() {
                       ...previous,
                       vehicleYear: Number(e.target.value),
                     }))}
-                    className={inputClass}
+                    className="h-10 text-sm"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="block text-sm font-medium mb-2">
+                  <span className="mb-2 block text-sm font-medium text-foreground">
                     License Expiry Date
                   </span>
 
-                  <input
+                  <Input
                     type="date"
                     required
                     value={form.licenseExpiryDate}
@@ -871,44 +990,43 @@ export default function VehiclesPage() {
                       ...previous,
                       licenseExpiryDate: e.target.value,
                     }))}
-                    className={inputClass}
+                    className="h-10 text-sm"
                   />
                 </label>
 
               </div>
 
               {formError && (
-                <p role="alert" className="bg-red-50 text-red-700 rounded-lg p-3 text-sm">
+                <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
                   {formError}
                 </p>
               )}
 
-              <div className="flex justify-end gap-3 pt-5 border-t border-brand-100">
+              <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
 
-                <button
+                <Button
                   type="button"
                   disabled={saving}
                   onClick={() => setModalOpen(false)}
-                  className="border border-brand-100 rounded-lg px-5 py-3 text-sm"
+                  variant="outline" className="h-10 px-5 text-sm"
                 >
                   Cancel
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="submit"
                   disabled={saving}
-                  className="bg-brand-700 hover:bg-brand-600 text-white rounded-lg px-5 py-3 text-sm font-medium disabled:opacity-50"
+                  className="h-10 px-5 text-sm"
                 >
                   {saving ? 'Saving...' : 'Save Vehicle'}
-                </button>
+                </Button>
 
               </div>
 
             </form>
 
-          </section>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
     </div>
   )

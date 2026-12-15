@@ -14,13 +14,20 @@ export default defineConfig({
   ],
 
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173',
     trace: 'off',
     screenshot: 'off',
     video: 'off',
   },
 
   projects: [
+    {
+      name: 'Desktop Firefox',
+      use: {
+        browserName: 'firefox',
+        viewport: { width: 1440, height: 900 },
+      },
+    },
     {
       name: 'iPhone 11 WebKit',
       use: {
