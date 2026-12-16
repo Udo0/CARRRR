@@ -118,7 +118,9 @@ BEGIN
         Address NVARCHAR(250) NULL,
         EmergencyContact VARCHAR(20) NULL,
         LicenseNumber VARCHAR(50) NOT NULL,
-        LicenseExpiryDate DATE NULL
+        LicenseExpiryDate DATE NULL,
+        IsArchived BIT NOT NULL CONSTRAINT DF_Drivers_IsArchived DEFAULT (0),
+        ArchivedAt DATETIME2 NULL
     );
 END;
 GO

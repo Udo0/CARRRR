@@ -1,4 +1,4 @@
-﻿using Carrr.Application.DTOs;
+using Carrr.Application.DTOs;
 using Carrr.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -65,4 +65,33 @@ public class DriversController : ControllerBase
             return Conflict(new { message = ex.Message });
         }
     }
+
+
+    [HttpPatch("{id:int}/archive")]
+    public async Task<IActionResult> ArchiveDriver(
+        int id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _repository.SetArchivedAsync(
+                id, true, ct);
+
+            return result ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPatch("{id:int}/restore")]
+    public async Task<IActionResult> RestoreDriver(
+        int id, CancellationToken ct)
+    {
+        var result = await _repository.SetArchivedAsync(
+            id, false, ct);
+
+        return result ? NoContent() : NotFound();
+    }
+
 }

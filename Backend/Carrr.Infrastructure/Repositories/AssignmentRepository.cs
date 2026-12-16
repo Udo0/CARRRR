@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Carrr.Application.DTOs;
 using Carrr.Application.Interfaces;
 using Carrr.Infrastructure.Persistence;
@@ -76,13 +76,29 @@ public sealed class AssignmentRepository : IAssignmentRepository
             await _context.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable, ct);
 
-        if (!await _context.Vehicles.AnyAsync(
-            v => v.VehicleId == request.VehicleId, ct))
+        var vehicle = await _context.Vehicles
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                v => v.VehicleId == request.VehicleId, ct);
+
+        if (vehicle is null)
             throw new AssignmentException(404, "Vehicle not found.");
 
-        if (!await _context.Drivers.AnyAsync(
-            d => d.DriverId == request.DriverId, ct))
+        if (vehicle.IsArchived)
+            throw new AssignmentException(
+                409, "Archived vehicles cannot receive new assignments.");
+
+        var driver = await _context.Drivers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                d => d.DriverId == request.DriverId, ct);
+
+        if (driver is null)
             throw new AssignmentException(404, "Driver not found.");
+
+        if (driver.IsArchived)
+            throw new AssignmentException(
+                409, "Archived drivers cannot receive new assignments.");
 
         var vehicleConflict = await _context.DriverAssignments
             .AnyAsync(a =>
