@@ -1,5 +1,4 @@
-﻿
-CREATE   FUNCTION dbo.fn_VehicleRevenueForecast
+CREATE OR ALTER FUNCTION dbo.fn_VehicleRevenueForecast
 (
     @MonthStart date,
     @AsOfDate date
@@ -178,3 +177,8 @@ RETURN
         v.Model
 );
 
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'CarrrAppRole') IS NOT NULL
+    GRANT SELECT ON dbo.fn_VehicleRevenueForecast TO CarrrAppRole;
+GO
