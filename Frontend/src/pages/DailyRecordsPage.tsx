@@ -1,0 +1,890 @@
+
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+
+import {
+  Card, CardContent, CardHeader, CardTitle,
+} from '@/components/ui/card'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
+
+import {
+  Dialog, DialogContent, DialogHeader,
+  DialogTitle, DialogDescription,
+} from '@/components/ui/dialog'
+
+import {
+  CalendarDays, CarFront, RefreshCw,
+  Search, Wallet, Clock, Pencil, Plus,
+} from 'lucide-react'
+
+import {
+  getDailyRecords,
+  createDailyRecord,
+  updateDailyRecord,
+} from '../api/daily-records'
+
+import { getAgreements } from '../api/agreements'
+import { getAssignments } from '../api/assignments'
+
+import type {
+  DailyRecord,
+  DailyRecordRequest,
+  DayStatus,
+  RentResponsibility,
+} from '../api/daily-records'
+
+import type { Agreement } from '../api/agreements'
+
+type Filter = 'all' | 'pending' | 'recorded'
+
+interface CollectionRow {
+  vehicleId: number
+  vehicleName: string
+  driverName: string
+  agreement: Agreement | null
+  record: DailyRecord | null
+  conflict: boolean
+}
+
+const money = (value: number) =>
+  new Intl.NumberFormat('en-EG', {
+    style: 'currency',
+    currency: 'EGP',
+    maximumFractionDigits: 2,
+  }).format(value)
+
+const selectClass =
+  'h-10 w-full rounded-md border bg-background px-3 text-sm'
+
+const statuses: DayStatus[] = [
+  'Working Day',
+  'Off Day',
+  'Maintenance Day',
+]
+
+function todayDate() {
+  const now = new Date()
+
+  return new Date(
+    now.getTime() - now.getTimezoneOffset() * 60000
+  ).toISOString().slice(0, 10)
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : 'Unable to complete this operation.'
+}
+
+function validMoney(value: number) {
+  return (
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 99999999.99 &&
+    Math.abs(value * 100 - Math.round(value * 100)) < 0.00001
+  )
+}
+
+export default function DailyRecordsPage() {
+  const [date, setDate] = useState(todayDate)
+  const [today] = useState(todayDate)
+
+  const [rows, setRows] = useState<CollectionRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+
+  const [selected, setSelected] =
+    useState<CollectionRow | null>(null)
+
+  const [dayStatus, setDayStatus] =
+    useState<DayStatus>('Working Day')
+
+  const [responsibility, setResponsibility] =
+    useState<RentResponsibility>('Driver')
+
+  const [rentDue, setRentDue] = useState('')
+  const [amountPaid, setAmountPaid] = useState('')
+  const [notes, setNotes] = useState('')
+
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    Promise.all([
+      getDailyRecords(
+        { from: date, to: date },
+        controller.signal
+      ),
+      getAgreements(controller.signal),
+      getAssignments(controller.signal),
+    ])
+      .then(([records, agreements, assignments]) => {
+        if (controller.signal.aborted) return
+
+        const validAgreements = agreements.filter(agreement => {
+          const assignment = assignments.find(
+            item => item.assignmentId === agreement.assignmentId
+          )
+
+          return (
+            assignment !== undefined &&
+            agreement.startDate.slice(0, 10) <= date &&
+            (
+              !agreement.endDate ||
+              agreement.endDate.slice(0, 10) >= date
+            ) &&
+            assignment.startDateTime.slice(0, 10) <= date &&
+            (
+              !assignment.endDateTime ||
+              assignment.endDateTime.slice(0, 10) >= date
+            )
+          )
+        })
+
+        const result = new Map<number, CollectionRow>()
+
+        for (const agreement of validAgreements) {
+          const existing = result.get(agreement.vehicleId)
+
+          if (existing) {
+            existing.conflict = true
+            continue
+          }
+
+          result.set(agreement.vehicleId, {
+            vehicleId: agreement.vehicleId,
+            vehicleName: agreement.vehicleName,
+            driverName: agreement.driverName,
+            agreement,
+            record: null,
+            conflict: false,
+          })
+        }
+
+        for (const record of records) {
+          const existing = result.get(record.vehicleId)
+
+          result.set(record.vehicleId, {
+            vehicleId: record.vehicleId,
+            vehicleName: record.vehicleName,
+            driverName: record.driverName ?? 'Unassigned',
+            agreement: agreements.find(
+              item => item.agreementId === record.agreementId
+            ) ?? null,
+            record,
+            conflict: existing?.conflict ?? false,
+          })
+        }
+
+        setRows(
+          Array.from(result.values()).sort((a, b) =>
+            a.vehicleName.localeCompare(b.vehicleName)
+          )
+        )
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setError(errorMessage(error))
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [date, refresh])
+
+  function reload() {
+    setError('')
+    setLoading(true)
+    setRefresh(value => value + 1)
+  }
+
+  function changeDate(value: string) {
+    if (!value || value > today || value === date) return
+
+    setSuccess('')
+    setError('')
+    setLoading(true)
+    setRows([])
+    setDate(value)
+  }
+
+  function openRecord(row: CollectionRow) {
+    const record = row.record
+
+    setDayStatus(record?.dayStatus ?? 'Working Day')
+    setResponsibility(record?.rentResponsibility ?? 'Driver')
+
+    setRentDue(
+      String(record?.rentDue ?? row.agreement?.dailyRent ?? 0)
+    )
+
+    setAmountPaid(
+      record ? String(record.amountPaid) : ''
+    )
+
+    setNotes(record?.notes ?? '')
+    setFormError('')
+    setSuccess('')
+    setSelected(row)
+  }
+
+  function changeStatus(status: DayStatus) {
+    setDayStatus(status)
+
+    if (status === 'Off Day') {
+      setRentDue('0')
+    } else if (status === 'Working Day') {
+      setRentDue(
+        String(
+          selected?.record?.agreementRate ??
+          selected?.agreement?.dailyRent ??
+          0
+        )
+      )
+    }
+  }
+
+  const due = Number(rentDue)
+  const paid = Number(amountPaid)
+
+  const shortfall =
+    responsibility === 'Driver' &&
+    validMoney(due) &&
+    validMoney(paid)
+      ? Math.max(0, Math.round((due - paid) * 100) / 100)
+      : 0
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!selected || saving || selected.conflict) return
+
+    setFormError('')
+
+    if (
+      !rentDue.trim() ||
+      !amountPaid.trim() ||
+      !validMoney(due) ||
+      !validMoney(paid)
+    ) {
+      setFormError('Enter valid non-negative amounts.')
+      return
+    }
+
+    if (paid > due) {
+      setFormError('Amount received cannot exceed agreed rent.')
+      return
+    }
+
+    if (notes.length > 250) {
+      setFormError('Notes cannot exceed 250 characters.')
+      return
+    }
+
+    const request: DailyRecordRequest = {
+      vehicleId: selected.vehicleId,
+      recordDate: selected.record?.recordDate ?? date,
+      dayStatus,
+      rentDue: due,
+      amountPaid: paid,
+      rentResponsibility: responsibility,
+      notes: notes.trim() || null,
+    }
+
+    setSaving(true)
+
+    try {
+      if (selected.record) {
+        await updateDailyRecord(
+          selected.record.dailyRecordId,
+          request
+        )
+      } else {
+        await createDailyRecord(request)
+      }
+
+      setSuccess(
+        selected.record
+          ? 'Daily record updated successfully.'
+          : 'Daily record saved successfully.'
+      )
+
+      setSelected(null)
+      reload()
+    } catch (error) {
+      setFormError(errorMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const recorded = rows.flatMap(
+    row => row.record ? [row.record] : []
+  )
+
+  const totalDue = recorded.reduce(
+    (sum, record) => sum + record.rentDue, 0
+  )
+
+  const totalPaid = recorded.reduce(
+    (sum, record) => sum + record.amountPaid, 0
+  )
+
+  const totalDebt = recorded.reduce(
+    (sum, record) => sum + record.rentShortfall, 0
+  )
+
+  const pending = rows.filter(row => !row.record).length
+
+  const stats = [
+    {
+      label: 'Recorded Rent Due',
+      value: money(totalDue),
+      icon: CalendarDays,
+    },
+    {
+      label: 'Total Collected',
+      value: money(totalPaid),
+      icon: Wallet,
+    },
+    {
+      label: 'New Debt',
+      value: money(totalDebt),
+      icon: Wallet,
+    },
+    {
+      label: 'Pending Records',
+      value: pending,
+      icon: Clock,
+    },
+  ]
+
+  const visible = rows.filter(row => {
+    const matchesFilter =
+      filter === 'all' ||
+      (filter === 'recorded' && row.record !== null) ||
+      (filter === 'pending' && row.record === null)
+
+    const query = search.trim().toLowerCase()
+
+    const matchesSearch = [
+      row.vehicleName,
+      row.driverName,
+    ].some(value => value.toLowerCase().includes(query))
+
+    return matchesFilter && matchesSearch
+  })
+
+  return (
+    <section className="space-y-6">
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Daily Records</h1>
+
+          <p className="text-sm text-muted-foreground">
+            Manage daily rent, collections and driver shortfalls.
+          </p>
+        </div>
+
+        <Button
+          variant="outline"
+          onClick={reload}
+          disabled={loading || saving}
+        >
+          <RefreshCw className="size-4" />
+          Refresh
+        </Button>
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {success && (
+        <Alert>
+          <AlertDescription className="text-green-600">
+            {success}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardContent className="flex flex-wrap items-end gap-3 pt-6">
+
+          <div className="space-y-2">
+            <Label htmlFor="collection-date">
+              Collection Date
+            </Label>
+
+            <Input
+              id="collection-date"
+              type="date"
+              value={date}
+              max={today}
+              onChange={event => changeDate(event.target.value)}
+            />
+          </div>
+
+          <Button
+            variant="outline"
+            onClick={() => changeDate(today)}
+          >
+            Today
+          </Button>
+
+          {!loading && !error && (
+            <span className="text-sm text-muted-foreground">
+              {recorded.length} of {rows.length} recorded
+            </span>
+          )}
+
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {stats.map(stat => (
+          <Card key={stat.label}>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between gap-2 text-sm">
+                {stat.label}
+
+                <stat.icon className="size-4 shrink-0 text-muted-foreground" />
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent>
+              {loading || error ? (
+                <Skeleton className="h-7 w-24" />
+              ) : (
+                <span className="break-words text-xl font-bold">
+                  {stat.value}
+                </span>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="relative">
+        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+
+        <Input
+          aria-label="Search daily records"
+          placeholder="Search vehicle or driver..."
+          className="pl-9"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+        />
+      </div>
+
+      <Tabs
+        value={filter}
+        onValueChange={value => setFilter(value as Filter)}
+      >
+        <TabsList>
+          <TabsTrigger value="all">All</TabsTrigger>
+          <TabsTrigger value="pending">Pending</TabsTrigger>
+          <TabsTrigger value="recorded">Recorded</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {loading ? (
+        <Skeleton className="h-56 w-full" />
+      ) : error ? null : visible.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            No daily records or eligible rental agreements found.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+
+          {visible.map(row => (
+            <Card key={row.vehicleId}>
+
+              <CardHeader>
+                <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <CarFront className="size-5 shrink-0" />
+                    {row.vehicleName}
+                  </span>
+
+                  {row.record ? (
+                    <Badge className="bg-green-100 text-green-700">
+                      Recorded
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-amber-100 text-amber-700">
+                      Pending
+                    </Badge>
+                  )}
+                </CardTitle>
+
+                <p className="text-sm text-muted-foreground">
+                  {row.driverName}
+                </p>
+              </CardHeader>
+
+              <CardContent className="space-y-3 text-sm">
+
+                {row.conflict && (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      Multiple rental agreements match this date.
+                      Resolve the agreement conflict first.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    Contract Rent
+                  </span>
+
+                  <span className="font-medium">
+                    {row.record?.agreementRate != null
+                      ? money(row.record.agreementRate)
+                      : row.agreement
+                        ? money(row.agreement.dailyRent)
+                        : 'Unavailable'}
+                  </span>
+                </div>
+
+                {row.record && (
+                  <>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">
+                        Agreed Rent Today
+                      </span>
+
+                      <span className="font-medium">
+                        {money(row.record.rentDue)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">
+                        Collected
+                      </span>
+
+                      <span className="font-medium text-green-600">
+                        {money(row.record.amountPaid)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">
+                        New Debt
+                      </span>
+
+                      <span className={
+                        row.record.rentShortfall > 0
+                          ? 'font-medium text-red-600'
+                          : 'font-medium text-green-600'
+                      }>
+                        {money(row.record.rentShortfall)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant="outline">
+                        {row.record.dayStatus}
+                      </Badge>
+
+                      <Badge variant="outline">
+                        {row.record.rentResponsibility}
+                      </Badge>
+                    </div>
+
+                    {row.record.notes && (
+                      <p className="break-words text-muted-foreground">
+                        {row.record.notes}
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {!row.record && row.agreement && (
+                  <p className="text-xs text-muted-foreground">
+                    Weekly Off: {row.agreement.weeklyOffDay}
+                  </p>
+                )}
+
+                <Button
+                  className="w-full"
+                  variant={row.record ? 'outline' : 'default'}
+                  disabled={row.conflict || saving}
+                  onClick={() => openRecord(row)}
+                >
+                  {row.record ? (
+                    <>
+                      <Pencil className="size-4" />
+                      Edit Record
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="size-4" />
+                      Record Collection
+                    </>
+                  )}
+                </Button>
+
+              </CardContent>
+            </Card>
+          ))}
+
+        </div>
+      )}
+
+      <Dialog
+        open={selected !== null}
+        onOpenChange={open => {
+          if (!open && !saving) setSelected(null)
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {selected.record
+                    ? 'Edit Daily Record'
+                    : 'Record Daily Collection'}
+                </DialogTitle>
+
+                <DialogDescription>
+                  {selected.vehicleName} — {selected.driverName}
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={save} className="space-y-4">
+
+                {formError && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{formError}</AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Record Date
+                    </p>
+
+                    <p className="font-medium">
+                      {selected.record?.recordDate ?? date}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Contract Rent
+                    </p>
+
+                    <p className="font-medium">
+                      {money(
+                        selected.record?.agreementRate ??
+                        selected.agreement?.dailyRent ??
+                        0
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="day-status">Day Status</Label>
+
+                  <select
+                    id="day-status"
+                    className={selectClass}
+                    value={dayStatus}
+                    disabled={saving}
+                    onChange={event =>
+                      changeStatus(event.target.value as DayStatus)
+                    }
+                  >
+                    {statuses.map(status => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+
+                    {selected.record?.dayStatus === 'Absent' && (
+                      <option value="Absent">Absent</option>
+                    )}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="rent-responsibility">
+                    Rent Responsibility
+                  </Label>
+
+                  <select
+                    id="rent-responsibility"
+                    className={selectClass}
+                    value={responsibility}
+                    disabled={saving}
+                    onChange={event =>
+                      setResponsibility(
+                        event.target.value as RentResponsibility
+                      )
+                    }
+                  >
+                    <option value="Driver">Driver</option>
+                    <option value="Company">Company</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="rent-due">
+                    Agreed Rent Today (EGP)
+                  </Label>
+
+                  <Input
+                    id="rent-due"
+                    type="number"
+                    min="0"
+                    max="99999999.99"
+                    step="0.01"
+                    required
+                    disabled={saving}
+                    value={rentDue}
+                    onChange={event => setRentDue(event.target.value)}
+                  />
+
+                  <p className="text-xs text-muted-foreground">
+                    Changing today's rent does not change the contract.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="amount-paid">
+                    Amount Received (EGP)
+                  </Label>
+
+                  <Input
+                    id="amount-paid"
+                    type="number"
+                    min="0"
+                    max={validMoney(due) ? due : undefined}
+                    step="0.01"
+                    required
+                    disabled={saving}
+                    value={amountPaid}
+                    onChange={event => setAmountPaid(event.target.value)}
+                  />
+                </div>
+
+                {paid > due && (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      Amount received cannot exceed agreed rent.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="space-y-2 rounded-lg border p-4">
+
+                  <div className="flex justify-between gap-2 text-sm">
+                    <span>Rent Due</span>
+                    <span>{money(validMoney(due) ? due : 0)}</span>
+                  </div>
+
+                  <div className="flex justify-between gap-2 text-sm">
+                    <span>Collected</span>
+                    <span>{money(validMoney(paid) ? paid : 0)}</span>
+                  </div>
+
+                  <div className="flex justify-between gap-2 border-t pt-3 font-semibold">
+                    <span>Daily Rent Shortfall</span>
+
+                    <span className={
+                      shortfall > 0
+                        ? 'text-red-600'
+                        : 'text-green-600'
+                    }>
+                      {amountPaid.trim() ? money(shortfall) : '—'}
+                    </span>
+                  </div>
+
+                  {responsibility === 'Company' && (
+                    <p className="text-xs text-muted-foreground">
+                      No driver debt will be created.
+                    </p>
+                  )}
+
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="record-notes">
+                    Notes (Optional)
+                  </Label>
+
+                  <Textarea
+                    id="record-notes"
+                    value={notes}
+                    maxLength={250}
+                    disabled={saving}
+                    onChange={event => setNotes(event.target.value)}
+                    placeholder="Add a reason or daily note..."
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1"
+                    disabled={saving}
+                    onClick={() => setSelected(null)}
+                  >
+                    Cancel
+                  </Button>
+
+                  <Button
+                    type="submit"
+                    className="flex-1"
+                    disabled={saving || paid > due}
+                  >
+                    {saving
+                      ? 'Saving...'
+                      : selected.record
+                        ? 'Save Changes'
+                        : 'Save Daily Record'}
+                  </Button>
+                </div>
+
+              </form>
+            </>
+          )}
+
+        </DialogContent>
+      </Dialog>
+
+    </section>
+  )
+}
