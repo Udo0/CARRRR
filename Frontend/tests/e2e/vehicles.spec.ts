@@ -105,6 +105,10 @@ test.beforeEach(async ({ page, context }) => {
         return route.fulfill({ json: forecast })
       }
 
+      if (path === '/api/assignments/active' && method === 'GET') {
+        return route.fulfill({ json: [] })
+      }
+
       if (path === '/api/vehicles' && method === 'GET') {
         return route.fulfill({ json: vehicles })
       }
@@ -181,7 +185,7 @@ test.beforeEach(async ({ page, context }) => {
       })
     }
 
-    if (url.origin === 'http://localhost:5174' && method === 'GET') {
+    if (url.origin === new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173').origin && method === 'GET') {
       return route.continue()
     }
 
@@ -217,7 +221,7 @@ test.beforeEach(async ({ page, context }) => {
 })
 
 test('VEH-02: statistics and initial fleet', async ({ page }) => {
-  await expect(page.getByText('Active Vehicles', {
+  await expect(page.getByText('Available Vehicles', {
     exact: true,
   })).toBeVisible()
 
@@ -230,7 +234,7 @@ test('VEH-02: statistics and initial fleet', async ({ page }) => {
   })).toBeVisible()
 
   await expect(
-    page.getByRole('tab', { name: 'Active (1)', exact: true })
+    page.getByRole('tab', { name: 'Available (1)', exact: true })
   ).toBeVisible()
 })
 
@@ -315,7 +319,7 @@ test('VEH-08: archive vehicle', async ({ page }) => {
   await expect(page.getByText('Vehicle archived successfully.')).toBeVisible()
 
   await expect(
-    page.getByRole('tab', { name: 'Active (0)', exact: true })
+    page.getByRole('tab', { name: 'Available (0)', exact: true })
   ).toBeVisible()
 })
 
@@ -330,7 +334,7 @@ test('VEH-09: restore vehicle', async ({ page }) => {
   await expect(page.getByText('Vehicle restored successfully.')).toBeVisible()
 
   await expect(
-    page.getByRole('tab', { name: 'Active (2)', exact: true })
+    page.getByRole('tab', { name: 'Available (2)', exact: true })
   ).toBeVisible()
 })
 
@@ -367,7 +371,7 @@ test('VEH-11: confirm delete', async ({ page }) => {
   await expect(page.getByText('Vehicle deleted successfully.')).toBeVisible()
 
   await expect(
-    page.getByRole('tab', { name: 'Active (0)', exact: true })
+    page.getByRole('tab', { name: 'Available (0)', exact: true })
   ).toBeVisible()
 })
 
@@ -382,7 +386,7 @@ test('VEH-12: viewport overflow', async ({ page }) => {
 
 test('VEH-13: numerical statistics accuracy', async ({ page }) => {
   const active = page.locator('[data-slot="card"]').filter({
-    hasText: 'Active Vehicles',
+    hasText: 'Available Vehicles',
   })
 
   const owned = page.locator('[data-slot="card"]').filter({
@@ -413,7 +417,7 @@ test('VEH-14: vehicles API failure and recovery', async ({ page }) => {
   }).click()
 
   await expect(
-    page.getByText('Unable to load vehicles.', { exact: true })
+    page.getByRole('alert').filter({ hasText: 'Unable to load vehicles or active assignments.' })
   ).toBeVisible()
 
   await page.unroute(pattern)
@@ -485,6 +489,96 @@ test('VEH-16: delete request failure preserves vehicle', async ({ page }) => {
   ).toBeVisible()
 
   await expect(
-    page.getByRole('tab', { name: 'Active (1)', exact: true })
+    page.getByRole('tab', { name: 'Available (1)', exact: true })
   ).toBeVisible()
+})
+
+test('VEH-17: assigned vehicle becomes active', async ({ page }) => {
+  await page.route('**/api/assignments/active', route =>
+    route.fulfill({
+      json: [{
+        assignmentId: 9901,
+        vehicleId: 9901,
+        driverId: 9901,
+        driverName: 'Synthetic Driver',
+        vehicleName: 'Synthetic Renault Logan',
+        startDateTime: '2025-01-01T00:00:00',
+        endDateTime: null,
+      }],
+    })
+  )
+
+  await page.getByRole('button', {
+    name: 'Refresh vehicles',
+  }).click()
+
+  await expect(page.getByRole('tab', {
+    name: 'Active (1)', exact: true,
+  })).toBeVisible()
+
+  await expect(page.getByRole('tab', {
+    name: 'Available (0)', exact: true,
+  })).toBeVisible()
+
+  await page.getByRole('tab', {
+    name: 'Active (1)', exact: true,
+  }).click()
+
+  await expect(
+    page.getByText('Synthetic Renault Logan', { exact: true })
+      .filter({ visible: true })
+  ).toBeVisible()
+
+  await page.unroute('**/api/assignments/active')
+
+  await page.getByRole('button', {
+    name: 'Refresh vehicles',
+  }).click()
+
+  await expect(page.getByRole('tab', {
+    name: 'Active (0)', exact: true,
+  })).toBeVisible()
+
+  await page.getByRole('tab', {
+    name: 'Available (1)', exact: true,
+  }).click()
+
+  await expect(
+    page.getByText('Synthetic Renault Logan', { exact: true })
+      .filter({ visible: true })
+  ).toBeVisible()
+})
+
+test('VEH-18: assignment API failure and recovery', async ({ page }) => {
+  const pattern = '**/api/assignments/active'
+
+  await page.route(pattern, route =>
+    route.fulfill({
+      status: 500,
+      json: { message: 'Synthetic assignment API failure' },
+    })
+  )
+
+  await page.getByRole('button', {
+    name: 'Refresh vehicles',
+  }).click()
+
+  await expect(page.getByRole('alert')).toContainText(
+    'Unable to load vehicles or active assignments.'
+  )
+
+  await page.unroute(pattern)
+
+  await page.getByRole('button', {
+    name: 'Refresh vehicles',
+  }).click()
+
+  await expect(
+    page.getByText('Synthetic Renault Logan', { exact: true })
+      .filter({ visible: true })
+  ).toBeVisible()
+
+  await expect(page.getByRole('tab', {
+    name: 'Available (1)', exact: true,
+  })).toBeVisible()
 })

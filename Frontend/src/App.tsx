@@ -20,6 +20,8 @@ import type { LoginResponse } from './types/auth'
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const VehiclesPage = lazy(() => import('./pages/VehiclesPage'))
 const DriversPage = lazy(() => import('./pages/DriversPage'))
+const AssignmentsPage = lazy(() => import('./pages/AssignmentsPage'))
+const AgreementsPage = lazy(() => import('./pages/AgreementsPage'))
 
 function PageLoading() {
   return (
@@ -104,8 +106,8 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/vehicles" element={<VehiclesPage />} />
               <Route path="/drivers" element={<DriversPage />} />
-              <Route path="/assignments" element={<PendingPage title="Assignments" />} />
-              <Route path="/agreements" element={<PendingPage title="Agreements" />} />
+              <Route path="/assignments" element={<AssignmentsPage />} />
+              <Route path="/agreements" element={<AgreementsPage />} />
               <Route path="/daily-records" element={<PendingPage title="Daily Records" />} />
               <Route path="/expenses" element={<PendingPage title="Expenses" />} />
               <Route path="/debts" element={<PendingPage title="Driver Debts" />} />
