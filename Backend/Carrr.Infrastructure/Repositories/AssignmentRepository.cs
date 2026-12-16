@@ -47,13 +47,13 @@ public sealed class AssignmentRepository : IAssignmentRepository
             query = query.Where(a => a.DriverId == driverId);
 
         if (activeOnly)
-        {
-            var now = DateTime.Now;
+      {
+    var now = DateTime.Now;
 
-            query = query.Where(a =>
-                a.StartDateTime <= now &&
-                (a.EndDateTime == null || a.EndDateTime >= now));
-        }
+    query = query.Where(a =>
+        a.StartDateTime <= now &&
+        a.EndDateTime == null);
+      }
 
         return await query
             .OrderByDescending(a => a.StartDateTime)

@@ -75,6 +75,8 @@ import type {
   VehicleRequest,
 } from '../api/vehicles'
 
+import { getActiveAssignments } from '../api/assignments'
+
 const emptyForm: VehicleRequest = {
   brand: '',
   model: '',
@@ -125,9 +127,13 @@ function licenseStatus(date: string | null) {
 }
 
 export default function VehiclesPage() {
+
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [assignedVehicleIds, setAssignedVehicleIds] =
+    useState<number[]>([])
   const [search, setSearch] = useState('')
-  const [tab, setTab] = useState<'active' | 'archived'>('active')
+  const [tab, setTab] =
+    useState<'all' | 'active' | 'available' | 'archived'>('all')
   const [selected, setSelected] = useState<Vehicle | null>(null)
   const [historyId, setHistoryId] = useState<number | null>(null)
   const [history, setHistory] = useState<VehicleHistory | null>(null)
@@ -153,15 +159,19 @@ export default function VehiclesPage() {
     const controller = new AbortController()
 
 
-    getVehicles(controller.signal)
-      .then(data => {
+    Promise.all([
+      getVehicles(controller.signal),
+      getActiveAssignments(controller.signal),
+    ])
+      .then(([data, assignments]) => {
         if (!controller.signal.aborted) {
           setVehicles(data)
+          setAssignedVehicleIds(assignments.map(a => a.vehicleId))
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setError('Unable to load vehicles.')
+          setError('Unable to load vehicles or active assignments.')
         }
       })
       .finally(() => {
@@ -190,30 +200,30 @@ export default function VehiclesPage() {
     return () => controller.abort()
   }, [historyId])
 
-  const active = vehicles.filter(v => !v.isArchived)
+  const fleet = vehicles.filter(v => !v.isArchived)
+  const active = fleet.filter(v => assignedVehicleIds.includes(v.vehicleId))
+  const available = fleet.filter(v => !assignedVehicleIds.includes(v.vehicleId))
   const archived = vehicles.filter(v => v.isArchived)
 
-  const filtered = (tab === 'active' ? active : archived).filter(vehicle =>
-    [
-      vehicle.brand,
-      vehicle.model,
-      vehicle.licensePlate,
-      vehicle.vehicleYear,
-    ]
+  function vehicleStatus(vehicle: Vehicle) {
+    if (vehicle.isArchived) return 'Archived'
+    return assignedVehicleIds.includes(vehicle.vehicleId) ? 'Active' : 'Available'
+  }
+
+  const groups = { all: fleet, active, available, archived }
+  const filtered = groups[tab].filter(vehicle =>
+    [vehicle.brand, vehicle.model, vehicle.licensePlate, vehicle.vehicleYear]
       .join(' ')
       .toLowerCase()
       .includes(search.trim().toLowerCase())
   )
 
-  const alerts = active.filter(vehicle => {
+  const alerts = fleet.filter(vehicle => {
     const status = licenseStatus(vehicle.licenseExpiryDate)
-    return status.label !== 'Valid' &&
-      status.label !== 'Unknown'
+    return status.label !== 'Valid' && status.label !== 'Unknown'
   }).length
 
-  const owned = active.filter(
-    vehicle => vehicle.ownershipType === 'Company-Owned'
-  ).length
+  const owned = fleet.filter(v => v.ownershipType === 'Company-Owned').length
 
   function refreshVehicles() {
     setLoading(true)
@@ -439,19 +449,31 @@ export default function VehiclesPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
+          {
+            label: 'Total Vehicles',
+            value: fleet.length,
+            icon: CarFront,
+            description: 'All non-archived vehicles',
+          },
           {
             label: 'Active Vehicles',
             value: active.length,
             icon: CarFront,
-            description: 'Vehicles currently in your fleet',
+            description: 'Vehicles assigned to drivers',
+          },
+          {
+            label: 'Available Vehicles',
+            value: available.length,
+            icon: CarFront,
+            description: 'Vehicles without active assignments',
           },
           {
             label: 'Company-Owned',
             value: owned,
             icon: CalendarDays,
-            description: 'Active company-owned vehicles',
+            description: 'Company-owned fleet vehicles',
           },
           {
             label: 'License Alerts',
@@ -501,19 +523,16 @@ export default function VehiclesPage() {
       <Tabs
         value={tab}
         onValueChange={value => {
-          if (value === 'active' || value === 'archived') {
+          if (value === 'all' || value === 'active' || value === 'available' || value === 'archived') {
             setTab(value)
           }
         }}
       >
-        <TabsList className="h-10 w-full sm:w-auto">
-          <TabsTrigger value="active" className="px-4 text-sm">
-            Active ({active.length})
-          </TabsTrigger>
-
-          <TabsTrigger value="archived" className="px-4 text-sm">
-            Archived ({archived.length})
-          </TabsTrigger>
+        <TabsList className="h-auto w-full flex-wrap sm:w-auto">
+          <TabsTrigger value="all">All ({fleet.length})</TabsTrigger>
+          <TabsTrigger value="active">Active ({active.length})</TabsTrigger>
+          <TabsTrigger value="available">Available ({available.length})</TabsTrigger>
+          <TabsTrigger value="archived">Archived ({archived.length})</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -639,12 +658,18 @@ export default function VehiclesPage() {
                       </TableCell>
 
                       <TableCell className="px-5 py-4">
-                        <Badge
-                          variant={vehicle.isArchived ? 'secondary' : 'outline'}
-                          className={vehicle.isArchived ? '' : status.color}
-                        >
-                          {vehicle.isArchived ? 'Archived' : status.label}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1">
+                          <Badge variant="outline" className={vehicle.isArchived
+                            ? 'bg-gray-100 text-gray-600'
+                            : assignedVehicleIds.includes(vehicle.vehicleId)
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-amber-100 text-amber-700'}>
+                            {vehicleStatus(vehicle)}
+                          </Badge>
+                          {!vehicle.isArchived && (
+                            <Badge variant="outline" className={status.color}>{status.label}</Badge>
+                          )}
+                        </div>
                       </TableCell>
 
                       <TableCell className="px-5 py-4">
@@ -708,12 +733,18 @@ export default function VehiclesPage() {
 
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-muted-foreground">Status</span>
-                    <Badge
-                      variant={vehicle.isArchived ? 'secondary' : 'outline'}
-                      className={vehicle.isArchived ? '' : status.color}
-                    >
-                      {vehicle.isArchived ? 'Archived' : status.label}
-                    </Badge>
+                    <div className="flex flex-wrap gap-1">
+                          <Badge variant="outline" className={vehicle.isArchived
+                            ? 'bg-gray-100 text-gray-600'
+                            : assignedVehicleIds.includes(vehicle.vehicleId)
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-amber-100 text-amber-700'}>
+                            {vehicleStatus(vehicle)}
+                          </Badge>
+                          {!vehicle.isArchived && (
+                            <Badge variant="outline" className={status.color}>{status.label}</Badge>
+                          )}
+                        </div>
                   </div>
                 </div>
 
@@ -758,7 +789,7 @@ export default function VehiclesPage() {
                     ? 'This action cannot be undone.'
                     : confirmation.action === 'archive'
                       ? 'This vehicle will move to the archived fleet.'
-                      : 'This vehicle will return to the active fleet.'}
+                      : 'This vehicle will return to the fleet.'}
                 </>
               )}
             </AlertDialogDescription>
@@ -836,7 +867,7 @@ export default function VehiclesPage() {
                     ['Engine Number', selected.engineNumber],
                     ['License Expiry', selected.licenseExpiryDate],
                     ['Ownership', selected.ownershipType],
-                    ['Status', selected.isArchived ? 'Archived' : 'Active'],
+                    ['Status', vehicleStatus(selected)],
                     ['Archived At', selected.archivedAt],
                   ].map(([label, value]) => (
                     <div key={label} className="rounded-lg border border-border bg-muted/30 p-4">

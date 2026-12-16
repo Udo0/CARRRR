@@ -80,6 +80,10 @@ async function mockApi(page: Page) {
         await route.fulfill({ json: forecast })
         break
 
+      case '/api/assignments/active':
+        await route.fulfill({ json: [] })
+        break
+
       case '/api/vehicles':
         await route.fulfill({ json: vehicles })
         break

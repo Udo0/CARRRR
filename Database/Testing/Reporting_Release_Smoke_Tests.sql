@@ -14,5 +14,23 @@ SELECT * FROM dbo.fn_WeeklyAttendanceKPIs('20261212','20261218');
 SELECT * FROM dbo.vw_MonthlyVehicleFinancials;
 SELECT * FROM dbo.vw_FleetDashboard;
 SELECT * FROM dbo.vw_DriverManualBalances;
+IF OBJECT_ID(N'dbo.fn_VehicleRevenueForecast',N'IF') IS NULL
+    THROW 51106,'Missing revenue forecast function',1;
+
+IF (SELECT COUNT(*) FROM dbo.fn_VehicleRevenueForecast('20261201','20261216'))
+    <> (SELECT COUNT(*) FROM dbo.Vehicles)
+    THROW 51107,'Revenue forecast vehicle coverage mismatch',1;
+
+IF EXISTS (
+    SELECT 1
+    FROM dbo.fn_VehicleRevenueForecast('20261201','20261216')
+    WHERE ExpectedMonthlyRevenue IS NULL
+       OR ActualCollectedRevenue IS NULL
+       OR PendingDailyRecords IS NULL
+)
+    THROW 51108,'Invalid revenue forecast result',1;
+
+PRINT 'PASS: Revenue forecast smoke test.';
+
 PRINT 'PASS: Reporting release smoke tests. No data changed.';
 GO
