@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Carrr.Infrastructure.Persistence.Models;
@@ -20,6 +20,10 @@ public partial class Driver
     public string LicenseNumber { get; set; } = null!;
 
     public DateOnly? LicenseExpiryDate { get; set; }
+
+    public bool IsArchived { get; set; }
+
+    public DateTime? ArchivedAt { get; set; }
 
     public virtual ICollection<DriverAssignment> DriverAssignments { get; set; } = new List<DriverAssignment>();
 

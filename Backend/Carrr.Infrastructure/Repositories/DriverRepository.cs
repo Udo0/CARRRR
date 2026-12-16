@@ -1,4 +1,4 @@
-﻿using Carrr.Application.DTOs;
+using Carrr.Application.DTOs;
 using Carrr.Application.Interfaces;
 using Carrr.Infrastructure.Persistence;
 using Carrr.Infrastructure.Persistence.Models;
@@ -23,8 +23,13 @@ public sealed class DriverRepository : IDriverRepository
                 DriverId = d.DriverId,
                 FullName = d.FullName,
                 MobileNumber = d.MobileNumber,
+                NationalId = d.NationalId,
+                Address = d.Address,
+                EmergencyContact = d.EmergencyContact,
                 LicenseNumber = d.LicenseNumber,
-                LicenseExpiryDate = d.LicenseExpiryDate
+                LicenseExpiryDate = d.LicenseExpiryDate,
+                IsArchived = d.IsArchived,
+                ArchivedAt = d.ArchivedAt
             });
     }
 
@@ -123,8 +128,69 @@ public sealed class DriverRepository : IDriverRepository
             DriverId = driver.DriverId,
             FullName = driver.FullName,
             MobileNumber = driver.MobileNumber,
+            NationalId = driver.NationalId,
+            Address = driver.Address,
+            EmergencyContact = driver.EmergencyContact,
             LicenseNumber = driver.LicenseNumber,
-            LicenseExpiryDate = driver.LicenseExpiryDate
+            LicenseExpiryDate = driver.LicenseExpiryDate,
+            IsArchived = driver.IsArchived,
+            ArchivedAt = driver.ArchivedAt
         };
+    }
+
+    public async Task<bool> SetArchivedAsync(
+        int id,
+        bool isArchived,
+        CancellationToken ct = default)
+    {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable, ct);
+
+        var driver = await _context.Drivers
+            .FirstOrDefaultAsync(d => d.DriverId == id, ct);
+
+        if (driver is null)
+            return false;
+
+        if (driver.IsArchived == isArchived)
+            return true;
+
+        if (isArchived)
+        {
+            var now = DateTime.Now;
+            var today = DateOnly.FromDateTime(now);
+
+            var hasAssignment =
+                await _context.Set<DriverAssignment>()
+                    .AnyAsync(a =>
+                        a.DriverId == id &&
+                        (a.EndDateTime == null ||
+                         a.EndDateTime >= now), ct);
+
+            var hasAgreement =
+                await _context.Set<RentalAgreement>()
+                    .AnyAsync(a =>
+                        a.Assignment.DriverId == id &&
+                        (a.EndDate == null ||
+                         a.EndDate >= today), ct);
+
+            if (hasAssignment || hasAgreement)
+            {
+                throw new InvalidOperationException(
+                    "End current or scheduled assignments and agreements before archiving this driver.");
+            }
+        }
+
+        driver.IsArchived = isArchived;
+
+        driver.ArchivedAt = isArchived
+            ? DateTime.UtcNow
+            : null;
+
+        await _context.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        return true;
     }
 }

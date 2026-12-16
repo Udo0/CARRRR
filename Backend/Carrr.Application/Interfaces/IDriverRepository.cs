@@ -1,4 +1,4 @@
-﻿using Carrr.Application.DTOs;
+using Carrr.Application.DTOs;
 
 namespace Carrr.Application.Interfaces;
 
@@ -15,6 +15,12 @@ public interface IDriverRepository
 
     Task<DriverDto?> UpdateAsync(
         int id, DriverRequest request, CancellationToken ct = default);
+
+    Task<bool> SetArchivedAsync(
+        int id,
+        bool isArchived,
+        CancellationToken ct = default);
+
 }
 
 public sealed class DuplicateDriverException : Exception

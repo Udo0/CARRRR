@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Carrr.Application.DTOs;
 using Carrr.Application.Interfaces;
 using Carrr.Infrastructure.Persistence;
@@ -122,6 +122,29 @@ public sealed class AgreementRepository : IAgreementRepository
                 400, "Agreement starts before assignment.");
     }
 
+    private async Task ValidateArchiveStatusAsync(
+        DriverAssignment assignment,
+        CancellationToken ct)
+    {
+        var driverArchived = await _context.Drivers
+            .AnyAsync(d =>
+                d.DriverId == assignment.DriverId &&
+                d.IsArchived, ct);
+
+        if (driverArchived)
+            throw new AgreementException(
+                409, "Archived drivers cannot receive new agreements.");
+
+        var vehicleArchived = await _context.Vehicles
+            .AnyAsync(v =>
+                v.VehicleId == assignment.VehicleId &&
+                v.IsArchived, ct);
+
+        if (vehicleArchived)
+            throw new AgreementException(
+                409, "Archived vehicles cannot receive new agreements.");
+    }
+
     private async Task CheckOverlapAsync(
         int assignmentId, DateOnly start,
         int? excludedId, CancellationToken ct)
@@ -168,6 +191,8 @@ public sealed class AgreementRepository : IAgreementRepository
         var start = request.StartDate!.Value;
 
         ValidateAssignment(assignment, start);
+
+        await ValidateArchiveStatusAsync(assignment, ct);
 
         await CheckOverlapAsync(
             request.AssignmentId, start, null, ct);
@@ -287,6 +312,8 @@ public sealed class AgreementRepository : IAgreementRepository
             oldAgreement.AssignmentId, ct);
 
         ValidateAssignment(assignment, start);
+
+        await ValidateArchiveStatusAsync(assignment, ct);
 
         var oldEnd = start.AddDays(-1);
 
