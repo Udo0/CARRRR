@@ -25,6 +25,12 @@ public partial class DriverManualTransaction
 
     public int? SourceDailyRecordId { get; set; }
 
+    public Guid? RequestId { get; set; }
+
+public string? OperationType { get; set; }
+
+public string? PaymentMethod { get; set; }
+
     public virtual Driver Driver { get; set; } = null!;
 
     public virtual VehicleDailyRecord? SourceDailyRecord { get; set; }

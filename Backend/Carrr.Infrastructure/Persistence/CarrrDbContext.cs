@@ -126,7 +126,29 @@ public partial class CarrrDbContext : DbContext
             entity.Property(e => e.SourceDailyRecordId).HasColumnName("SourceDailyRecordID");
             entity.Property(e => e.SourceType).HasMaxLength(30);
             entity.Property(e => e.TransactionType).HasMaxLength(30);
+            entity.Property(e => e.RequestId)
+    .HasColumnName("RequestID");
 
+entity.Property(e => e.OperationType)
+    .HasMaxLength(30);
+
+entity.Property(e => e.PaymentMethod)
+    .HasMaxLength(40);
+
+entity.HasIndex(
+    e => e.RequestId,
+    "UX_DriverManualTransactions_RequestID")
+    .IsUnique()
+    .HasFilter("[RequestID] IS NOT NULL");
+
+entity.HasIndex(
+    e => e.DriverId,
+    "IX_DriverManualTransactions_DriverID")
+    .IncludeProperties(e => new
+    {
+        e.TransactionType,
+        e.Amount
+    });
             entity.HasOne(d => d.Driver).WithMany(p => p.DriverManualTransactions)
                 .HasForeignKey(d => d.DriverId)
                 .OnDelete(DeleteBehavior.ClientSetNull)

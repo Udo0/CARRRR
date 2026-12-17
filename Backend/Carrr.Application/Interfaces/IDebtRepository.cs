@@ -14,4 +14,7 @@ public interface IDebtRepository
 
     Task<DebtTransactionDto> CreateTransactionAsync(
         CreateDebtTransactionRequest request);
+
+    Task<DebtSettlementResultDto> CreateSettlementAsync(
+        CreateDebtSettlementRequest request);
 }
