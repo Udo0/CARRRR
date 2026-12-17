@@ -23,6 +23,7 @@ const DriversPage = lazy(() => import('./pages/DriversPage'))
 const AssignmentsPage = lazy(() => import('./pages/AssignmentsPage'))
 const AgreementsPage = lazy(() => import('./pages/AgreementsPage'))
 const DailyRecordsPage = lazy(() => import('./pages/DailyRecordsPage'))
+const ExpensesPage = lazy(() => import('./pages/ExpensesPage'))
 
 function PageLoading() {
   return (
@@ -110,7 +111,7 @@ export default function App() {
               <Route path="/assignments" element={<AssignmentsPage />} />
               <Route path="/agreements" element={<AgreementsPage />} />
               <Route path="/daily-records" element={<DailyRecordsPage />} />
-              <Route path="/expenses" element={<PendingPage title="Expenses" />} />
+              <Route path="/expenses" element={<ExpensesPage />} />
               <Route path="/debts" element={<PendingPage title="Driver Debts" />} />
               <Route path="/history" element={<PendingPage title="History" />} />
               <Route path="/reports" element={<PendingPage title="Reports" />} />
