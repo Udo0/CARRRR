@@ -24,7 +24,7 @@ const AssignmentsPage = lazy(() => import('./pages/AssignmentsPage'))
 const AgreementsPage = lazy(() => import('./pages/AgreementsPage'))
 const DailyRecordsPage = lazy(() => import('./pages/DailyRecordsPage'))
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'))
-
+const DebtsPage = lazy(() => import('./pages/DebtsPage'))
 function PageLoading() {
   return (
     <div role="status" aria-label="Loading page" className="space-y-4">
@@ -112,7 +112,7 @@ export default function App() {
               <Route path="/agreements" element={<AgreementsPage />} />
               <Route path="/daily-records" element={<DailyRecordsPage />} />
               <Route path="/expenses" element={<ExpensesPage />} />
-              <Route path="/debts" element={<PendingPage title="Driver Debts" />} />
+              <Route path="/debts" element={<DebtsPage />} />
               <Route path="/history" element={<PendingPage title="History" />} />
               <Route path="/reports" element={<PendingPage title="Reports" />} />
               <Route path="/settings" element={<PendingPage title="Settings" />} />
