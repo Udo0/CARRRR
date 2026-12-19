@@ -1,3 +1,5 @@
+import { useFleetText } from '../i18n/fleetText'
+import { useTranslation } from 'react-i18next'
 
 import { useEffect, useState } from 'react'
 import {
@@ -17,6 +19,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 export default function ReportsPage() {
+  const ft = useFleetText()
+  const { i18n } = useTranslation()
   const [periodType, setPeriodType] =
     useState<ReportingPeriodType>('weekly')
 
@@ -62,7 +66,7 @@ setReport(response.data)
   }, [periodType])
 
   const money = (value: number) =>
-    new Intl.NumberFormat('en-EG', {
+    new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
       style: 'currency',
       currency: 'EGP',
       maximumFractionDigits: 2,
@@ -99,10 +103,10 @@ setReport(response.data)
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">
-            Financial Reports
+            {ft("Financial Reports")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Fleet financial performance and operations.
+            {ft("Fleet financial performance and operations.")}
           </p>
         </div>
 
@@ -111,27 +115,27 @@ setReport(response.data)
             variant={periodType === 'weekly' ? 'default' : 'outline'}
             onClick={() => setPeriodType('weekly')}
           >
-            Weekly
+            {ft("Weekly")}
           </Button>
 
           <Button
             variant={periodType === 'monthly' ? 'default' : 'outline'}
             onClick={() => setPeriodType('monthly')}
           >
-            Monthly
+            {ft("Monthly")}
           </Button>
         </div>
       </div>
 
       {loading && (
         <div className="py-12 text-center text-muted-foreground">
-          Loading financial reports...
+          {ft("Loading financial reports...")}
         </div>
       )}
 
 {error && (
         <div className="rounded-lg border border-destructive/30 p-4 text-sm text-destructive">
-          {error}
+          {ft(error)}
         </div>
       )}
 
@@ -145,7 +149,7 @@ setReport(response.data)
                 <Card key={item.title}>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
                     <CardTitle className="text-sm font-medium">
-                      {item.title}
+                      {ft(item.title)}
                     </CardTitle>
                     <Icon className="size-5 text-muted-foreground" />
                   </CardHeader>
@@ -162,7 +166,7 @@ setReport(response.data)
 
           <Card>
             <CardHeader>
-              <CardTitle>Fleet Financial Summary</CardTitle>
+              <CardTitle>{ft("Fleet Financial Summary")}</CardTitle>
             </CardHeader>
 
             <CardContent>
@@ -177,7 +181,7 @@ setReport(response.data)
                 ].map(([label, value]) => (
                   <div key={String(label)} className="rounded-lg border p-4">
                     <p className="text-sm text-muted-foreground">
-                      {label}
+                      {ft(label)}
                     </p>
                     <p className="mt-2 font-semibold">
                       {money(Number(value))}
@@ -190,7 +194,7 @@ setReport(response.data)
 
           <Card>
             <CardHeader>
-              <CardTitle>Vehicle Performance</CardTitle>
+              <CardTitle>{ft("Vehicle Performance")}</CardTitle>
             </CardHeader>
 
             <CardContent>
@@ -206,34 +210,34 @@ setReport(response.data)
                         {vehicle.vehicleName}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Vehicle #{vehicle.vehicleId}
+                        {ft("Vehicle #")}{vehicle.vehicleId}
                       </p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <p className="text-xs text-muted-foreground">Rent Due</p>
+                        <p className="text-xs text-muted-foreground">{ft("Rent Due")}</p>
                         <p className="text-sm font-semibold">
                           {money(vehicle.rentDue)}
                         </p>
                       </div>
 
                       <div>
-                        <p className="text-xs text-muted-foreground">Collected</p>
+                        <p className="text-xs text-muted-foreground">{ft("Collected")}</p>
                         <p className="text-sm font-semibold">
                           {money(vehicle.rentalCollections)}
                         </p>
                       </div>
 
                       <div>
-                        <p className="text-xs text-muted-foreground">Shortfall</p>
+                        <p className="text-xs text-muted-foreground">{ft("Shortfall")}</p>
                         <p className="text-sm font-semibold">
                           {money(vehicle.driverRentShortfall)}
                         </p>
                       </div>
 
                       <div>
-                        <p className="text-xs text-muted-foreground">Maintenance</p>
+                        <p className="text-xs text-muted-foreground">{ft("Maintenance")}</p>
                         <p className="text-sm font-semibold">
                           {money(vehicle.maintenancePaid)}
                         </p>
@@ -241,7 +245,7 @@ setReport(response.data)
                     </div>
 
                     <div className="border-t pt-3 flex justify-between items-center">
-                      <span className="text-sm font-medium">Net Cash Flow</span>
+                      <span className="text-sm font-medium">{ft("Net Cash Flow")}</span>
                       <span className="font-bold">
                         {money(vehicle.netVehicleCashFlow)}
                       </span>
@@ -254,13 +258,13 @@ setReport(response.data)
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b text-left">
-                      <th className="p-3">Vehicle</th>
-                      <th className="p-3">Rent Due</th>
-                      <th className="p-3">Collected</th>
-                      <th className="p-3">Shortfall</th>
-                      <th className="p-3">Maintenance</th>
-                      <th className="p-3">Net Cash Flow</th>
+                    <tr className="border-b text-start">
+                      <th className="p-3">{ft("Vehicle")}</th>
+                      <th className="p-3">{ft("Rent Due")}</th>
+                      <th className="p-3">{ft("Collected")}</th>
+                      <th className="p-3">{ft("Shortfall")}</th>
+                      <th className="p-3">{ft("Maintenance")}</th>
+                      <th className="p-3">{ft("Net Cash Flow")}</th>
                     </tr>
                   </thead>
 

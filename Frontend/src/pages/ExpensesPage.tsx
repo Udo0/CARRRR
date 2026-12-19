@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+import { useFleetText } from '../i18n/fleetText'
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -56,7 +58,7 @@ type DialogMode =
   'payment' | 'allocation' | null
 
 const money = (value: number) =>
-  new Intl.NumberFormat('en-EG', {
+  new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     style: 'currency',
     currency: 'EGP',
     maximumFractionDigits: 2,
@@ -147,10 +149,11 @@ function vehicleName(vehicle: Vehicle) {
     vehicle.model,
     vehicle.vehicleYear,
   ].filter(Boolean).join(' ') ||
-    `Vehicle #${vehicle.vehicleId}`
+    `${i18n.resolvedLanguage === 'ar' ? 'سيارة رقم ' : 'Vehicle #'}${vehicle.vehicleId}`
 }
 
 export default function ExpensesPage() {
+  const ft = useFleetText()
   const [today] = useState(todayDate)
 
   const [expenses, setExpenses] =
@@ -525,6 +528,7 @@ export default function ExpensesPage() {
     const matchesSearch = [
       expense.vehicleName,
       expense.expenseCategory,
+      ft(expense.expenseCategory),
       expense.description ?? '',
       expense.notes ?? '',
     ].some(value =>
@@ -560,7 +564,7 @@ export default function ExpensesPage() {
 
     return drivers.find(
       driver => driver.driverId === id
-    )?.fullName ?? `Driver #${id}`
+    )?.fullName ?? `${i18n.resolvedLanguage === 'ar' ? 'سائق رقم ' : 'Driver #'}${id}`
   }
 
   const stats = [
@@ -592,12 +596,11 @@ export default function ExpensesPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">
-            Expenses
+            {ft("Expenses")}
           </h1>
 
           <p className="text-sm text-muted-foreground">
-            Manage vehicle expenses, payments and
-            financial responsibilities.
+            {ft("Manage vehicle expenses, payments and financial responsibilities.")}
           </p>
         </div>
 
@@ -608,7 +611,7 @@ export default function ExpensesPage() {
             disabled={loading}
           >
             <RefreshCw className="mr-2 size-4" />
-            Refresh
+            {ft("Refresh")}
           </Button>
 
           <Button
@@ -616,7 +619,7 @@ export default function ExpensesPage() {
             disabled={loading || !!error}
           >
             <Plus className="mr-2 size-4" />
-            New Expense
+            {ft("New Expense")}
           </Button>
         </div>
       </div>
@@ -624,7 +627,7 @@ export default function ExpensesPage() {
       {error && (
         <Alert variant="destructive">
           <AlertDescription>
-            {error}
+            {ft(error)}
           </AlertDescription>
         </Alert>
       )}
@@ -632,7 +635,7 @@ export default function ExpensesPage() {
       {success && (
         <Alert className="border-green-500/30">
           <AlertDescription className="text-green-600">
-            {success}
+            {ft(success)}
           </AlertDescription>
         </Alert>
       )}
@@ -642,7 +645,7 @@ export default function ExpensesPage() {
           <Card key={stat.label}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">
-                {stat.label}
+                {ft(stat.label)}
               </CardTitle>
 
               <stat.icon className="size-4 text-muted-foreground" />
@@ -668,7 +671,7 @@ export default function ExpensesPage() {
 
             <div className="space-y-2">
               <Label htmlFor="expense-month">
-                Expense Month
+                {ft("Expense Month")}
               </Label>
 
               <div className="flex gap-2">
@@ -686,14 +689,14 @@ export default function ExpensesPage() {
                   variant="outline"
                   onClick={() => setMonth('')}
                 >
-                  All
+                  {ft("All")}
                 </Button>
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="expense-vehicle-filter">
-                Vehicle
+                {ft("Vehicle")}
               </Label>
 
               <select
@@ -705,7 +708,7 @@ export default function ExpensesPage() {
                 }
               >
                 <option value="all">
-                  All Vehicles
+                  {ft("All Vehicles")}
                 </option>
 
                 {vehicles.map(vehicle => (
@@ -722,16 +725,16 @@ export default function ExpensesPage() {
 
             <div className="space-y-2">
               <Label htmlFor="expense-search">
-                Search expenses
+                {ft("Search expenses")}
               </Label>
 
               <div className="relative">
-                <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
 
                 <Input
                   id="expense-search"
-                  className="pl-9"
-                  placeholder="Vehicle, category, description..."
+                  className="ps-9"
+                  placeholder={ft("Vehicle, category, description...")}
                   value={search}
                   onChange={event =>
                     setSearch(event.target.value)
@@ -742,8 +745,7 @@ export default function ExpensesPage() {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Summary includes expenses created in the selected
-            expense month and all payments against them.
+            {ft("Summary includes expenses created in the selected expense month and all payments against them.")}
           </p>
 
           <Tabs
@@ -754,19 +756,19 @@ export default function ExpensesPage() {
           >
             <TabsList className="h-auto max-w-full flex-wrap">
               <TabsTrigger value="all">
-                All
+                {ft("All")}
               </TabsTrigger>
 
               <TabsTrigger value="unpaid">
-                Unpaid
+                {ft("Unpaid")}
               </TabsTrigger>
 
               <TabsTrigger value="partial">
-                Partially Paid
+                {ft("Partially Paid")}
               </TabsTrigger>
 
               <TabsTrigger value="paid">
-                Paid
+                {ft("Paid")}
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -786,7 +788,7 @@ export default function ExpensesPage() {
       ) : !error && (
         <>
           <p className="text-sm text-muted-foreground">
-            {visibleExpenses.length} expenses found
+            {i18n.resolvedLanguage === 'ar' ? `عدد المصروفات: ${visibleExpenses.length}` : `${visibleExpenses.length} expenses found`}
           </p>
 
           {visibleExpenses.length === 0 ? (
@@ -795,12 +797,12 @@ export default function ExpensesPage() {
                 <Receipt className="size-10 text-muted-foreground" />
 
                 <p className="text-sm text-muted-foreground">
-                  No expenses found.
+                  {ft("No expenses found.")}
                 </p>
 
                 <Button onClick={openCreate}>
                   <Plus className="mr-2 size-4" />
-                  New Expense
+                  {ft("New Expense")}
                 </Button>
               </CardContent>
             </Card>
@@ -832,13 +834,13 @@ export default function ExpensesPage() {
                           variant="outline"
                           className={statusClass(expense)}
                         >
-                          {paymentStatus(expense)}
+                          {ft(paymentStatus(expense))}
                         </Badge>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="secondary">
-                          {expense.expenseCategory}
+                          {ft(expense.expenseCategory)}
                         </Badge>
 
                         <span className="text-xs text-muted-foreground">
@@ -858,7 +860,7 @@ export default function ExpensesPage() {
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            Total Amount
+                            {ft("Total Amount")}
                           </p>
 
                           <p className="break-words font-semibold">
@@ -868,7 +870,7 @@ export default function ExpensesPage() {
 
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            Total Paid
+                            {ft("Total Paid")}
                           </p>
 
                           <p className="break-words font-semibold text-green-600">
@@ -878,7 +880,7 @@ export default function ExpensesPage() {
 
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            Remaining
+                            {ft("Remaining")}
                           </p>
 
                           <p className="break-words font-semibold">
@@ -888,7 +890,7 @@ export default function ExpensesPage() {
 
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            Company Paid
+                            {ft("Company Paid")}
                           </p>
 
                           <p className="break-words font-semibold">
@@ -899,14 +901,14 @@ export default function ExpensesPage() {
 
                       <div className="space-y-1">
                         <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>Payment Progress</span>
+                          <span>{ft("Payment Progress")}</span>
                           <span>{percentage.toFixed(0)}%</span>
                         </div>
 
                         <div
                           className="h-2 overflow-hidden rounded-full bg-muted"
                           role="progressbar"
-                          aria-label="Payment progress"
+                          aria-label={ft("Payment progress")}
                           aria-valuenow={percentage}
                           aria-valuemin={0}
                           aria-valuemax={100}
@@ -922,7 +924,7 @@ export default function ExpensesPage() {
 
                       <div className="rounded-lg border p-3">
                         <p className="text-xs text-muted-foreground">
-                          Unallocated Responsibility
+                          {ft("Unallocated Responsibility")}
                         </p>
 
                         <p className="break-words font-medium">
@@ -937,7 +939,7 @@ export default function ExpensesPage() {
                           onClick={() => openDetails(expense)}
                         >
                           <Eye className="mr-1 size-4" />
-                          View Details
+                          {ft("View Details")}
                         </Button>
 
                         <Button
@@ -946,7 +948,7 @@ export default function ExpensesPage() {
                           onClick={() => openEdit(expense)}
                         >
                           <Pencil className="mr-1 size-4" />
-                          Edit
+                          {ft("Edit")}
                         </Button>
 
                         <Button
@@ -955,7 +957,7 @@ export default function ExpensesPage() {
                           onClick={() => openPayment(expense)}
                         >
                           <Plus className="mr-1 size-4" />
-                          Payment
+                          {ft("Payment")}
                         </Button>
                       </div>
 
@@ -978,25 +980,25 @@ export default function ExpensesPage() {
 
           <DialogHeader>
             <DialogTitle>
-              {mode === 'create' && 'New Expense'}
-              {mode === 'edit' && 'Edit Expense'}
-              {mode === 'details' && 'Expense Details'}
-              {mode === 'payment' && 'Record Payment'}
-              {mode === 'allocation' && 'Allocate Responsibility'}
+              {mode === 'create' && ft("New Expense")}
+              {mode === 'edit' && ft("Edit Expense")}
+              {mode === 'details' && ft("Expense Details")}
+              {mode === 'payment' && ft("Record Payment")}
+              {mode === 'allocation' && ft("Allocate Responsibility")}
             </DialogTitle>
 
             <DialogDescription>
               {mode === 'create'
-                ? 'Register a new vehicle expense.'
+                ? ft("Register a new vehicle expense.")
                 : selected?.vehicleName ??
-                  'Manage expense information.'}
+                  ft("Manage expense information.")}
             </DialogDescription>
           </DialogHeader>
 
           {formError && (
             <Alert variant="destructive">
               <AlertDescription>
-                {formError}
+                {ft(formError)}
               </AlertDescription>
             </Alert>
           )}
@@ -1009,7 +1011,7 @@ export default function ExpensesPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="expense-vehicle">
-                  Vehicle
+                  {ft("Vehicle")}
                 </Label>
 
                 <select
@@ -1023,7 +1025,7 @@ export default function ExpensesPage() {
                   }
                 >
                   <option value="">
-                    Select vehicle
+                    {ft("Select vehicle")}
                   </option>
 
                   {availableVehicles.map(vehicle => (
@@ -1041,7 +1043,7 @@ export default function ExpensesPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="expense-date">
-                    Expense Date
+                    {ft("Expense Date")}
                   </Label>
 
                   <Input
@@ -1058,7 +1060,7 @@ export default function ExpensesPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="expense-category">
-                    Category
+                    {ft("Category")}
                   </Label>
 
                   <select
@@ -1071,7 +1073,7 @@ export default function ExpensesPage() {
                   >
                     {categories.map(item => (
                       <option key={item} value={item}>
-                        {item}
+                        {ft(item)}
                       </option>
                     ))}
                   </select>
@@ -1081,7 +1083,7 @@ export default function ExpensesPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="expense-total">
-                  Total Amount (EGP)
+                  {ft("Total Amount (EGP)")}
                 </Label>
 
                 <Input
@@ -1100,22 +1102,21 @@ export default function ExpensesPage() {
                 {mode === 'edit' &&
                   total < minimumTotal && (
                     <p className="text-sm text-red-600">
-                      Total amount cannot be less than
-                      existing payments or allocations.
+                      {ft("Total amount cannot be less than existing payments or allocations.")}
                     </p>
                   )}
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="expense-description">
-                  Description
+                  {ft("Description")}
                 </Label>
 
                 <Textarea
                   id="expense-description"
                   value={description}
                   maxLength={500}
-                  placeholder="Describe the expense..."
+                  placeholder={ft("Describe the expense...")}
                   onChange={event =>
                     setDescription(event.target.value)
                   }
@@ -1124,7 +1125,7 @@ export default function ExpensesPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="expense-notes">
-                  Notes (Optional)
+                  {ft("Notes (Optional)")}
                 </Label>
 
                 <Textarea
@@ -1144,7 +1145,7 @@ export default function ExpensesPage() {
                   disabled={saving}
                   onClick={closeDialog}
                 >
-                  Cancel
+                  {ft("Cancel")}
                 </Button>
 
                 <Button
@@ -1152,10 +1153,10 @@ export default function ExpensesPage() {
                   disabled={!expenseValid || saving}
                 >
                   {saving
-                    ? 'Saving...'
+                    ? ft("Saving...")
                     : mode === 'edit'
-                      ? 'Save Changes'
-                      : 'Create Expense'}
+                      ? ft("Save Changes")
+                      : ft("Create Expense")}
                 </Button>
               </div>
             </form>
@@ -1166,14 +1167,14 @@ export default function ExpensesPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">
-                  {selected.expenseCategory}
+                  {ft(selected.expenseCategory)}
                 </Badge>
 
                 <Badge
                   variant="outline"
                   className={statusClass(selected)}
                 >
-                  {paymentStatus(selected)}
+                  {ft(paymentStatus(selected))}
                 </Badge>
 
                 <span className="text-sm text-muted-foreground">
@@ -1203,7 +1204,7 @@ export default function ExpensesPage() {
                     className="rounded-lg border p-3"
                   >
                     <p className="text-xs text-muted-foreground">
-                      {label}
+                      {ft(label)}
                     </p>
 
                     <p className="break-words font-semibold">
@@ -1217,7 +1218,7 @@ export default function ExpensesPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold">
-                    Payment History
+                    {ft("Payment History")}
                   </h3>
 
                   <Button
@@ -1226,13 +1227,13 @@ export default function ExpensesPage() {
                     onClick={() => openPayment(selected)}
                   >
                     <Plus className="mr-1 size-4" />
-                    Add Payment
+                    {ft("Add Payment")}
                   </Button>
                 </div>
 
                 {selected.payments.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    No payments recorded.
+                    {ft("No payments recorded.")}
                   </p>
                 ) : (
                   selected.payments.map(payment => (
@@ -1242,7 +1243,7 @@ export default function ExpensesPage() {
                     >
                       <div className="flex flex-wrap justify-between gap-2">
                         <Badge variant="outline">
-                          {payment.paidByParty}
+                          {ft(payment.paidByParty)}
                         </Badge>
 
                         <span className="font-semibold text-green-600">
@@ -1259,7 +1260,7 @@ export default function ExpensesPage() {
                       <p className="text-xs text-muted-foreground">
                         {payment.paymentDateTime.slice(0, 10)}
                         {' · '}
-                        {payment.paymentMethod || 'Not specified'}
+                        {ft(payment.paymentMethod || 'Not specified')}
                       </p>
 
                       {payment.notes && (
@@ -1276,7 +1277,7 @@ export default function ExpensesPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold">
-                    Financial Responsibility
+                    {ft("Financial Responsibility")}
                   </h3>
 
                   <Button
@@ -1286,19 +1287,17 @@ export default function ExpensesPage() {
                     onClick={() => openAllocation(selected)}
                   >
                     <Users className="mr-1 size-4" />
-                    Add Allocation
+                    {ft("Add Allocation")}
                   </Button>
                 </div>
 
                 <p className="text-xs text-muted-foreground">
-                  Allocations identify who is responsible
-                  for the expense. They do not automatically
-                  create driver debt.
+                  {ft("Allocations identify who is responsible for the expense. They do not automatically create driver debt.")}
                 </p>
 
                 {selected.allocations.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    No allocations recorded.
+                    {ft("No allocations recorded.")}
                   </p>
                 ) : (
                   selected.allocations.map(allocation => (
@@ -1308,7 +1307,7 @@ export default function ExpensesPage() {
                     >
                       <div className="flex flex-wrap justify-between gap-2">
                         <Badge variant="outline">
-                          {allocation.responsibleParty}
+                          {ft(allocation.responsibleParty)}
                         </Badge>
 
                         <span className="font-semibold">
@@ -1337,7 +1336,7 @@ export default function ExpensesPage() {
               {selected.notes && (
                 <div className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">
-                    Expense Notes
+                    {ft("Expense Notes")}
                   </p>
 
                   <p className="break-words text-sm">
@@ -1352,11 +1351,11 @@ export default function ExpensesPage() {
                   onClick={() => openEdit(selected)}
                 >
                   <Pencil className="mr-1 size-4" />
-                  Edit Expense
+                  {ft("Edit Expense")}
                 </Button>
 
                 <Button onClick={closeDialog}>
-                  Close
+                  {ft("Close")}
                 </Button>
               </div>
 
@@ -1378,8 +1377,8 @@ export default function ExpensesPage() {
               <div className="rounded-lg border bg-muted/30 p-4">
                 <p className="text-xs text-muted-foreground">
                   {mode === 'payment'
-                    ? 'Remaining Expense Amount'
-                    : 'Unallocated Amount'}
+                    ? ft("Remaining Expense Amount")
+                    : ft("Unallocated Amount")}
                 </p>
 
                 <p className="break-words text-xl font-bold">
@@ -1394,8 +1393,8 @@ export default function ExpensesPage() {
               <div className="space-y-2">
                 <Label htmlFor="expense-party">
                   {mode === 'payment'
-                    ? 'Paid By'
-                    : 'Responsible Party'}
+                    ? ft("Paid By")
+                    : ft("Responsible Party")}
                 </Label>
 
                 <select
@@ -1411,11 +1410,11 @@ export default function ExpensesPage() {
                   }}
                 >
                   <option value="Company">
-                    Company
+                    {ft("Company")}
                   </option>
 
                   <option value="Driver">
-                    Driver
+                    {ft("Driver")}
                   </option>
                 </select>
               </div>
@@ -1423,7 +1422,7 @@ export default function ExpensesPage() {
               {party === 'Driver' && (
                 <div className="space-y-2">
                   <Label htmlFor="expense-driver">
-                    Driver
+                    {ft("Driver")}
                   </Label>
 
                   <select
@@ -1436,7 +1435,7 @@ export default function ExpensesPage() {
                     }
                   >
                     <option value="">
-                      Select driver
+                      {ft("Select driver")}
                     </option>
 
                     {drivers.map(driver => (
@@ -1454,7 +1453,7 @@ export default function ExpensesPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="expense-transaction-amount">
-                  Amount (EGP)
+                  {ft("Amount (EGP)")}
                 </Label>
 
                 <Input
@@ -1478,8 +1477,7 @@ export default function ExpensesPage() {
                   transactionAmount >
                     selected.remainingAmount && (
                     <p className="text-sm text-red-600">
-                      Payment exceeds the remaining
-                      expense amount.
+                      {ft("Payment exceeds the remaining expense amount.")}
                     </p>
                   )}
 
@@ -1487,8 +1485,7 @@ export default function ExpensesPage() {
                   transactionAmount >
                     selected.unallocatedAmount && (
                     <p className="text-sm text-red-600">
-                      Allocation exceeds the remaining
-                      unallocated amount.
+                      {ft("Allocation exceeds the remaining unallocated amount.")}
                     </p>
                   )}
               </div>
@@ -1498,7 +1495,7 @@ export default function ExpensesPage() {
 
                   <div className="space-y-2">
                     <Label htmlFor="expense-payment-date">
-                      Payment Date
+                      {ft("Payment Date")}
                     </Label>
 
                     <Input
@@ -1516,7 +1513,7 @@ export default function ExpensesPage() {
 
                   <div className="space-y-2">
                     <Label htmlFor="expense-payment-method">
-                      Payment Method
+                      {ft("Payment Method")}
                     </Label>
 
                     <select
@@ -1528,7 +1525,7 @@ export default function ExpensesPage() {
                       }
                     >
                       <option value="">
-                        Not specified
+                        {ft("Not specified")}
                       </option>
 
                       {PAYMENT_METHODS.map(method => (
@@ -1536,7 +1533,7 @@ export default function ExpensesPage() {
                           key={method}
                           value={method}
                         >
-                          {method}
+                          {ft(method)}
                         </option>
                       ))}
                     </select>
@@ -1548,15 +1545,14 @@ export default function ExpensesPage() {
               {mode === 'allocation' && (
                 <Alert>
                   <AlertDescription>
-                    This allocation does not automatically
-                    create or settle driver debt.
+                    {ft("This allocation does not automatically create or settle driver debt.")}
                   </AlertDescription>
                 </Alert>
               )}
 
               <div className="space-y-2">
                 <Label htmlFor="expense-transaction-notes">
-                  Notes (Optional)
+                  {ft("Notes (Optional)")}
                 </Label>
 
                 <Textarea
@@ -1576,7 +1572,7 @@ export default function ExpensesPage() {
                   disabled={saving}
                   onClick={() => openDetails(selected)}
                 >
-                  Back
+                  {ft("Back")}
                 </Button>
 
                 <Button
@@ -1591,10 +1587,10 @@ export default function ExpensesPage() {
                   }
                 >
                   {saving
-                    ? 'Saving...'
+                    ? ft("Saving...")
                     : mode === 'payment'
-                      ? 'Save Payment'
-                      : 'Save Allocation'}
+                      ? ft("Save Payment")
+                      : ft("Save Allocation")}
                 </Button>
               </div>
 

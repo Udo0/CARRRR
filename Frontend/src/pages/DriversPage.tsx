@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+import { useFleetText } from '../i18n/fleetText'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
@@ -55,7 +57,7 @@ const emptyForm: DriverRequest = {
 }
 
 const money = (value: number) =>
-  new Intl.NumberFormat('en-EG', {
+  new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     style: 'currency',
     currency: 'EGP',
     maximumFractionDigits: 2,
@@ -68,6 +70,7 @@ function errorMessage(error: unknown) {
 }
 
 function LicenseBadge({ expiry }: { expiry: string | null }) {
+  const ft = useFleetText()
   const [today] = useState(() => {
     const now = new Date()
 
@@ -79,7 +82,7 @@ function LicenseBadge({ expiry }: { expiry: string | null }) {
   })
 
   if (!expiry) {
-    return <Badge variant="outline">Unknown</Badge>
+    return <Badge variant="outline">{ft("Unknown")}</Badge>
   }
 
   const days = Math.round(
@@ -87,13 +90,13 @@ function LicenseBadge({ expiry }: { expiry: string | null }) {
   )
 
   if (!Number.isFinite(days)) {
-    return <Badge variant="outline">Unknown</Badge>
+    return <Badge variant="outline">{ft("Unknown")}</Badge>
   }
 
   if (days < 0) {
     return (
       <Badge className="bg-red-100 text-red-700">
-        License Expired
+        {ft("License Expired")}
       </Badge>
     )
   }
@@ -101,21 +104,22 @@ function LicenseBadge({ expiry }: { expiry: string | null }) {
   if (days <= 30) {
     return (
       <Badge className="bg-amber-100 text-amber-700">
-        Expires in {days} days
+        {ft(`Expires in ${days} days`)}
       </Badge>
     )
   }
 
   return (
     <Badge className="bg-green-100 text-green-700">
-      License Valid
+      {ft("License Valid")}
     </Badge>
   )
 }
 
 function DebtBadge({ balance }: { balance: number | undefined }) {
+  const ft = useFleetText()
   if (balance === undefined) {
-    return <Badge variant="outline">Unknown</Badge>
+    return <Badge variant="outline">{ft("Unknown")}</Badge>
   }
 
   const color = balance > 1000
@@ -128,7 +132,7 @@ function DebtBadge({ balance }: { balance: number | undefined }) {
 
   return (
     <Badge className={color}>
-      {balance < 0 ? 'Credit: ' : ''}
+      {balance < 0 ? ft("Credit: ") : ''}
       {money(Math.abs(balance))}
     </Badge>
   )
@@ -137,6 +141,7 @@ function DebtBadge({ balance }: { balance: number | undefined }) {
 function MonthlyPerformance({ history }: {
   history: DriverHistory
 }) {
+  const ft = useFleetText()
   const [month, setMonth] = useState(() => {
     const now = new Date()
 
@@ -202,9 +207,9 @@ function MonthlyPerformance({ history }: {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-semibold">Monthly Performance</h3>
+        <h3 className="font-semibold">{ft("Monthly Performance")}</h3>
         <div className="space-y-1">
-          <Label htmlFor="performance-month">Month</Label>
+          <Label htmlFor="performance-month">{ft("Month")}</Label>
           <Input
             id="performance-month"
             type="month"
@@ -224,7 +229,7 @@ function MonthlyPerformance({ history }: {
           <Card key={stat.label}>
             <CardHeader>
               <CardTitle className="text-xs text-muted-foreground">
-                {stat.label}
+                {ft(stat.label)}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -237,15 +242,14 @@ function MonthlyPerformance({ history }: {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Based on recorded days only. Monthly shortfall is not
-        the outstanding debt balance.
+        {ft("Based on recorded days only. Monthly shortfall is not the outstanding debt balance.")}
       </p>
 
-      <h4 className="font-medium">Monthly Daily Records</h4>
+      <h4 className="font-medium">{ft("Monthly Daily Records")}</h4>
 
       {records.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No daily records for this month.
+          {ft("No daily records for this month.")}
         </p>
       ) : (
         <div className="max-h-96 space-y-2 overflow-y-auto">
@@ -260,21 +264,21 @@ function MonthlyPerformance({ history }: {
                     {record.recordDate}
                   </span>
                   <Badge variant="outline">
-                    {record.dayStatus}
+                    {ft(record.dayStatus)}
                   </Badge>
                 </div>
 
                 <p className="mt-2">{record.vehicleName}</p>
 
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <span>Due: {money(record.rentDue)}</span>
-                  <span>Paid: {money(record.amountPaid)}</span>
+                  <span>{ft("Due:")} {money(record.rentDue)}</span>
+                  <span>{ft("Paid:")} {money(record.amountPaid)}</span>
                   <span>
-                    Responsibility: {record.rentResponsibility}
+                    {ft("Responsibility:")} {ft(record.rentResponsibility)}
                   </span>
                   <span className={record.rentShortfall > 0
                     ? 'text-red-600' : 'text-muted-foreground'}>
-                    Shortfall: {money(record.rentShortfall)}
+                    {ft("Shortfall:")} {money(record.rentShortfall)}
                   </span>
                 </div>
 
@@ -292,6 +296,7 @@ function MonthlyPerformance({ history }: {
 }
 
 export default function DriversPage() {
+  const ft = useFleetText()
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [assignments, setAssignments] = useState<DriverAssignment[]>([])
   const [debts, setDebts] = useState<DriverDebt[]>([])
@@ -493,12 +498,12 @@ export default function DriversPage() {
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline"
           onClick={() => openDetails(driver)}>
-          <Eye className="size-4" /> Details
+          <Eye className="size-4" /> {ft("Details")}
         </Button>
 
         <Button size="sm" variant="outline"
           onClick={() => openForm(driver)}>
-          <Pencil className="size-4" /> Edit
+          <Pencil className="size-4" /> {ft("Edit")}
         </Button>
 
         <Button size="sm" variant="outline"
@@ -506,7 +511,7 @@ export default function DriversPage() {
           {driver.isArchived
             ? <ArchiveRestore className="size-4" />
             : <Archive className="size-4" />}
-          {driver.isArchived ? 'Restore' : 'Archive'}
+          {driver.isArchived ? ft("Restore") : ft("Archive")}
         </Button>
       </div>
     )
@@ -516,25 +521,25 @@ export default function DriversPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Drivers</h1>
+          <h1 className="text-2xl font-bold">{ft("Drivers")}</h1>
           <p className="text-sm text-muted-foreground">
-            Manage drivers, assignments and outstanding balances.
+            {ft("Manage drivers, assignments and outstanding balances.")}
           </p>
         </div>
 
         <div className="flex gap-2">
           <Button variant="outline" onClick={reload}>
-            <RefreshCw className="size-4" /> Refresh
+            <RefreshCw className="size-4" /> {ft("Refresh")}
           </Button>
           <Button onClick={() => openForm()}>
-            <Plus className="size-4" /> Add Driver
+            <Plus className="size-4" /> {ft("Add Driver")}
           </Button>
         </div>
       </div>
 
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{ft(error)}</AlertDescription>
         </Alert>
       )}
 
@@ -543,7 +548,7 @@ export default function DriversPage() {
           <Card key={stat.label}>
             <CardHeader>
               <CardTitle className="flex items-center justify-between gap-2 text-sm">
-                {stat.label}
+                {ft(stat.label)}
                 <stat.icon className="size-4 text-muted-foreground" />
               </CardTitle>
             </CardHeader>
@@ -557,11 +562,11 @@ export default function DriversPage() {
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
         <Input
-          aria-label="Search drivers"
-          placeholder="Search drivers, phone or vehicle..."
-          className="pl-9"
+          aria-label={ft("Search drivers")}
+          placeholder={ft("Search drivers, phone or vehicle...")}
+          className="ps-9"
           value={search}
           onChange={event => setSearch(event.target.value)}
         />
@@ -570,10 +575,10 @@ export default function DriversPage() {
       <Tabs value={filter}
         onValueChange={value => setFilter(value as Filter)}>
         <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="assigned">Assigned</TabsTrigger>
-          <TabsTrigger value="available">Available</TabsTrigger>
-          <TabsTrigger value="archived">Archived</TabsTrigger>
+          <TabsTrigger value="all">{ft("All")}</TabsTrigger>
+          <TabsTrigger value="assigned">{ft("Assigned")}</TabsTrigger>
+          <TabsTrigger value="available">{ft('Available')}</TabsTrigger>
+          <TabsTrigger value="archived">{ft('Archived')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -582,7 +587,7 @@ export default function DriversPage() {
       ) : !error && visible.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No drivers found.
+            {ft("No drivers found.")}
           </CardContent>
         </Card>
       ) : (
@@ -591,12 +596,12 @@ export default function DriversPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Driver</TableHead>
-                  <TableHead>Vehicle</TableHead>
-                  <TableHead>Balance</TableHead>
-                  <TableHead>License</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{ft("Driver")}</TableHead>
+                  <TableHead>{ft("Vehicle")}</TableHead>
+                  <TableHead>{ft("Balance")}</TableHead>
+                  <TableHead>{ft("License")}</TableHead>
+                  <TableHead>{ft("Status")}</TableHead>
+                  <TableHead>{ft("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -618,7 +623,7 @@ export default function DriversPage() {
                       <LicenseBadge expiry={driver.licenseExpiryDate} />
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{statusOf(driver)}</Badge>
+                      <Badge variant="outline">{ft(statusOf(driver))}</Badge>
                     </TableCell>
                     <TableCell>{actions(driver)}</TableCell>
                   </TableRow>
@@ -635,13 +640,13 @@ export default function DriversPage() {
                     <span className="min-w-0 break-words">
                       {driver.fullName}
                     </span>
-                    <Badge variant="outline">{statusOf(driver)}</Badge>
+                    <Badge variant="outline">{ft(statusOf(driver))}</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-sm">{driver.mobileNumber}</p>
                   <p className="text-sm">
-                    Vehicle: {assignmentFor(driver.driverId)?.vehicleName ?? '—'}
+                    {ft("Vehicle:")} {assignmentFor(driver.driverId)?.vehicleName ?? '—'}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <DebtBadge balance={balanceFor(driver.driverId)} />
@@ -662,17 +667,17 @@ export default function DriversPage() {
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              {editing === null ? 'Add Driver' : 'Edit Driver'}
+              {editing === null ? ft("Add Driver") : ft("Edit Driver")}
             </DialogTitle>
             <DialogDescription>
-              Enter the driver's personal and license information.
+              {ft("Enter the driver's personal and license information.")}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={save} className="space-y-4">
             {formError && (
               <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
+                <AlertDescription>{ft(formError)}</AlertDescription>
               </Alert>
             )}
 
@@ -686,7 +691,7 @@ export default function DriversPage() {
                 ['address', 'Address', 250, false],
               ] as const).map(([key, label, max, required]) => (
                 <div className="space-y-2" key={key}>
-                  <Label htmlFor={key}>{label}</Label>
+                  <Label htmlFor={key}>{ft(label)}</Label>
                   <Input id={key}
                     required={required}
                     maxLength={max}
@@ -699,7 +704,7 @@ export default function DriversPage() {
               ))}
 
               <div className="space-y-2">
-                <Label htmlFor="licenseExpiryDate">License Expiry</Label>
+                <Label htmlFor="licenseExpiryDate">{ft("License Expiry")}</Label>
                 <Input id="licenseExpiryDate" type="date"
                   value={form.licenseExpiryDate ?? ''}
                   onChange={event => setForm(previous => ({
@@ -711,7 +716,7 @@ export default function DriversPage() {
             </div>
 
             <Button type="submit" disabled={saving} className="w-full">
-              {saving ? 'Saving...' : 'Save Driver'}
+              {saving ? ft("Saving...") : ft("Save Driver")}
             </Button>
           </form>
         </DialogContent>
@@ -727,7 +732,7 @@ export default function DriversPage() {
               <DialogHeader>
                 <DialogTitle>{selected.fullName}</DialogTitle>
                 <DialogDescription>
-                  Driver #{selected.driverId} · {statusOf(selected)}
+                  {ft("Driver #")}{selected.driverId} · {ft(statusOf(selected))}
                 </DialogDescription>
               </DialogHeader>
 
@@ -742,7 +747,7 @@ export default function DriversPage() {
                   ['Vehicle', assignmentFor(selected.driverId)?.vehicleName],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-lg border p-3">
-                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="text-xs text-muted-foreground">{ft(label)}</p>
                     <p className="break-words font-medium">{value || '—'}</p>
                   </div>
                 ))}
@@ -750,18 +755,18 @@ export default function DriversPage() {
 
               <div className="flex flex-wrap items-center gap-3">
                 <LicenseBadge expiry={selected.licenseExpiryDate} />
-                <span className="text-sm">Financial Balance</span>
+                <span className="text-sm">{ft("Financial Balance")}</span>
                 <DebtBadge balance={balanceFor(selected.driverId)} />
                 <Button variant="outline" onClick={() => openForm(selected)}>
-                  <Pencil className="size-4" /> Edit Driver
+                  <Pencil className="size-4" /> {ft("Edit Driver")}
                 </Button>
               </div>
 
-              <h3 className="font-semibold">Driver History</h3>
+              <h3 className="font-semibold">{ft("Driver History")}</h3>
 
               {historyError ? (
                 <Alert variant="destructive">
-                  <AlertDescription>{historyError}</AlertDescription>
+                  <AlertDescription>{ft(historyError)}</AlertDescription>
                 </Alert>
               ) : !history ? (
                 <Skeleton className="h-24 w-full" />
@@ -775,7 +780,7 @@ export default function DriversPage() {
                       ['Debt Transactions', history.debtTransactions.length],
                     ].map(([label, value]) => (
                       <div className="rounded-lg border p-3" key={label}>
-                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <p className="text-xs text-muted-foreground">{ft(label)}</p>
                         <p className="text-lg font-semibold">{value}</p>
                       </div>
                     ))}
@@ -783,24 +788,24 @@ export default function DriversPage() {
 
                   <MonthlyPerformance history={history} />
 
-                  <h4 className="font-medium">Rental Agreements</h4>
+                  <h4 className="font-medium">{ft("Rental Agreements")}</h4>
 
                   {history.agreements.map(agreement => (
                     <div key={agreement.agreementId}
                       className="rounded-lg border p-3 text-sm">
                       <p className="font-medium">{agreement.vehicleName}</p>
-                      <p>Daily Rent: {money(agreement.dailyRent)}</p>
-                      <p>Weekly Off: {agreement.weeklyOffDay}</p>
-                      <p>{agreement.startDate} — {agreement.endDate ?? 'Ongoing'}</p>
+                      <p>{ft("Daily Rent:")} {money(agreement.dailyRent)}</p>
+                      <p>{ft("Weekly Off:")} {ft(agreement.weeklyOffDay)}</p>
+                      <p>{agreement.startDate} — {agreement.endDate ?? ft("Ongoing")}</p>
                     </div>
                   ))}
 
-                  <h4 className="font-medium">Financial Transactions</h4>
+                  <h4 className="font-medium">{ft("Financial Transactions")}</h4>
 
                   {history.debtTransactions.map(transaction => (
                     <div key={transaction.transactionId}
                       className="rounded-lg border p-3 text-sm">
-                      <p className="font-medium">{transaction.transactionType}</p>
+                      <p className="font-medium">{ft(transaction.transactionType)}</p>
                       <p>{transaction.transactionDate} · {money(transaction.amount)}</p>
                       <p>{transaction.reason}</p>
                     </div>
@@ -819,21 +824,20 @@ export default function DriversPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmation?.isArchived ? 'Restore Driver?' : 'Archive Driver?'}
+              {confirmation?.isArchived ? ft("Restore Driver?") : ft("Archive Driver?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmation?.fullName}. All historical and financial records
-              will be preserved.
+              {confirmation?.fullName}{ft(". All historical and financial records will be preserved.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>{ft("Cancel")}</AlertDialogCancel>
             <AlertDialogAction disabled={busy}
               onClick={event => {
                 event.preventDefault()
                 void changeArchive()
               }}>
-              {busy ? 'Processing...' : 'Confirm'}
+              {busy ? ft("Processing...") : ft("Confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

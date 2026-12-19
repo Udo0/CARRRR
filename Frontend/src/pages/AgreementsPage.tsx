@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+import { useFleetText } from '../i18n/fleetText'
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -62,7 +64,7 @@ function nextDay(value: string) {
 }
 
 function money(value: number) {
-  return new Intl.NumberFormat('en-EG', {
+  return new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     style: 'currency',
     currency: 'EGP',
     maximumFractionDigits: 2,
@@ -78,12 +80,13 @@ function errorMessage(error: unknown) {
 function AgreementStatus({ agreement }: {
   agreement: Agreement
 }) {
+  const ft = useFleetText('agreement')
   return agreement.endDate === null ? (
     <Badge className="bg-green-100 text-green-700">
-      Active
+      {ft("Active")}
     </Badge>
   ) : (
-    <Badge variant="outline">Ended</Badge>
+    <Badge variant="outline">{ft("Ended")}</Badge>
   )
 }
 
@@ -91,6 +94,7 @@ const selectClass =
   'h-10 w-full rounded-md border bg-background px-3 text-sm'
 
 export default function AgreementsPage() {
+  const ft = useFleetText('agreement')
   const [agreements, setAgreements] = useState<Agreement[]>([])
   const [assignments, setAssignments] = useState<Assignment[]>([])
 
@@ -353,7 +357,7 @@ export default function AgreementsPage() {
           variant="outline"
           onClick={() => setSelected(agreement)}
         >
-          <Eye className="size-4" /> Details
+          <Eye className="size-4" /> {ft("Details")}
         </Button>
 
         {agreement.endDate === null && (
@@ -363,7 +367,7 @@ export default function AgreementsPage() {
               variant="outline"
               onClick={() => openForm(agreement)}
             >
-              Renew
+              {ft("Renew")}
             </Button>
 
             <Button
@@ -371,7 +375,7 @@ export default function AgreementsPage() {
               variant="outline"
               onClick={() => openEnd(agreement)}
             >
-              End Agreement
+              {ft("End Agreement")}
             </Button>
           </>
         )}
@@ -383,9 +387,9 @@ export default function AgreementsPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Rental Agreements</h1>
+          <h1 className="text-2xl font-bold">{ft("Rental Agreements")}</h1>
           <p className="text-sm text-muted-foreground">
-            Manage daily rental rates, weekly off days and agreement history.
+            {ft("Manage daily rental rates, weekly off days and agreement history.")}
           </p>
         </div>
 
@@ -395,21 +399,21 @@ export default function AgreementsPage() {
             onClick={reload}
             disabled={loading}
           >
-            <RefreshCw className="size-4" /> Refresh
+            <RefreshCw className="size-4" /> {ft("Refresh")}
           </Button>
 
           <Button
             onClick={() => openForm()}
             disabled={loading || Boolean(error)}
           >
-            <Plus className="size-4" /> New Agreement
+            <Plus className="size-4" /> {ft("New Agreement")}
           </Button>
         </div>
       </div>
 
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{ft(error)}</AlertDescription>
         </Alert>
       )}
 
@@ -418,7 +422,7 @@ export default function AgreementsPage() {
           <Card key={stat.label}>
             <CardHeader>
               <CardTitle className="flex items-center justify-between gap-2 text-sm">
-                {stat.label}
+                {ft(stat.label)}
                 <stat.icon className="size-4 shrink-0 text-muted-foreground" />
               </CardTitle>
             </CardHeader>
@@ -437,17 +441,16 @@ export default function AgreementsPage() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Active Daily Rent is the sum of current contractual rates,
-        not actual collections or expected revenue after off days.
+        {ft("Active Daily Rent is the sum of current contractual rates, not actual collections or expected revenue after off days.")}
       </p>
 
       <div className="relative">
-        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
 
         <Input
-          aria-label="Search agreements"
-          placeholder="Search driver, vehicle or agreement..."
-          className="pl-9"
+          aria-label={ft("Search agreements")}
+          placeholder={ft("Search driver, vehicle or agreement...")}
+          className="ps-9"
           value={search}
           onChange={event => setSearch(event.target.value)}
         />
@@ -458,9 +461,9 @@ export default function AgreementsPage() {
         onValueChange={value => setFilter(value as Filter)}
       >
         <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="active">Active</TabsTrigger>
-          <TabsTrigger value="ended">Ended</TabsTrigger>
+          <TabsTrigger value="all">{ft("All")}</TabsTrigger>
+          <TabsTrigger value="active">{ft("Active")}</TabsTrigger>
+          <TabsTrigger value="ended">{ft("Ended")}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -469,7 +472,7 @@ export default function AgreementsPage() {
       ) : error ? null : visible.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No rental agreements found.
+            {ft("No rental agreements found.")}
           </CardContent>
         </Card>
       ) : (
@@ -478,14 +481,14 @@ export default function AgreementsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Driver</TableHead>
-                  <TableHead>Vehicle</TableHead>
-                  <TableHead>Daily Rent</TableHead>
-                  <TableHead>Weekly Off</TableHead>
-                  <TableHead>Start Date</TableHead>
-                  <TableHead>End Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{ft("Driver")}</TableHead>
+                  <TableHead>{ft("Vehicle")}</TableHead>
+                  <TableHead>{ft("Daily Rent")}</TableHead>
+                  <TableHead>{ft("Weekly Off")}</TableHead>
+                  <TableHead>{ft("Start Date")}</TableHead>
+                  <TableHead>{ft("End Date")}</TableHead>
+                  <TableHead>{ft("Status")}</TableHead>
+                  <TableHead>{ft("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -497,9 +500,9 @@ export default function AgreementsPage() {
                     </TableCell>
                     <TableCell>{agreement.vehicleName}</TableCell>
                     <TableCell>{money(agreement.dailyRent)}</TableCell>
-                    <TableCell>{agreement.weeklyOffDay}</TableCell>
+                    <TableCell>{ft(agreement.weeklyOffDay)}</TableCell>
                     <TableCell>{agreement.startDate.slice(0, 10)}</TableCell>
-                    <TableCell>{agreement.endDate?.slice(0, 10) ?? 'Ongoing'}</TableCell>
+                    <TableCell>{agreement.endDate?.slice(0, 10) ?? ft("Ongoing")}</TableCell>
                     <TableCell>
                       <AgreementStatus agreement={agreement} />
                     </TableCell>
@@ -524,15 +527,15 @@ export default function AgreementsPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-3 text-sm">
-                  <p>Vehicle: {agreement.vehicleName}</p>
+                  <p>{ft("Vehicle:")} {agreement.vehicleName}</p>
 
                   <p className="text-lg font-semibold">
-                    {money(agreement.dailyRent)} / day
+                    {money(agreement.dailyRent)} {ft("/ day")}
                   </p>
 
-                  <p>Weekly Off: {agreement.weeklyOffDay}</p>
-                  <p>Start: {agreement.startDate.slice(0, 10)}</p>
-                  <p>End: {agreement.endDate?.slice(0, 10) ?? 'Ongoing'}</p>
+                  <p>{ft("Weekly Off:")} {ft(agreement.weeklyOffDay)}</p>
+                  <p>{ft("Start:")} {agreement.startDate.slice(0, 10)}</p>
+                  <p>{ft("End:")} {agreement.endDate?.slice(0, 10) ?? ft("Ongoing")}</p>
 
                   {actions(agreement)}
                 </CardContent>
@@ -551,20 +554,20 @@ export default function AgreementsPage() {
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              {renewing ? 'Renew Agreement' : 'New Agreement'}
+              {renewing ? ft("Renew Agreement") : ft("New Agreement")}
             </DialogTitle>
 
             <DialogDescription>
               {renewing
-                ? 'Create new rental terms while preserving the previous agreement.'
-                : 'Create rental terms for an active driver and vehicle assignment.'}
+                ? ft("Create new rental terms while preserving the previous agreement.")
+                : ft("Create rental terms for an active driver and vehicle assignment.")}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={save} className="space-y-4">
             {formError && (
               <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
+                <AlertDescription>{ft(formError)}</AlertDescription>
               </Alert>
             )}
 
@@ -572,13 +575,13 @@ export default function AgreementsPage() {
               <div className="space-y-1 rounded-lg border p-3 text-sm">
                 <p className="font-medium">{renewing.driverName}</p>
                 <p>{renewing.vehicleName}</p>
-                <p>Current Rate: {money(renewing.dailyRent)}</p>
-                <p>Current Weekly Off: {renewing.weeklyOffDay}</p>
+                <p>{ft("Current Rate:")} {money(renewing.dailyRent)}</p>
+                <p>{ft("Current Weekly Off:")} {ft(renewing.weeklyOffDay)}</p>
               </div>
             ) : (
               <div className="space-y-2">
                 <Label htmlFor="agreement-assignment">
-                  Active Assignment
+                  {ft("Active Assignment")}
                 </Label>
 
                 <select
@@ -589,7 +592,7 @@ export default function AgreementsPage() {
                   disabled={saving}
                   onChange={event => setAssignmentId(event.target.value)}
                 >
-                  <option value="">Select assignment</option>
+                  <option value="">{ft("Select assignment")}</option>
 
                   {availableAssignments.map(assignment => (
                     <option
@@ -604,8 +607,7 @@ export default function AgreementsPage() {
                 {!availableAssignments.length && (
                   <Alert>
                     <AlertDescription>
-                      Create an active assignment without an existing active
-                      agreement first.
+                      {ft("Create an active assignment without an existing active agreement first.")}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -613,7 +615,7 @@ export default function AgreementsPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="agreement-rent">Daily Rent (EGP)</Label>
+              <Label htmlFor="agreement-rent">{ft("Daily Rent (EGP)")}</Label>
 
               <Input
                 id="agreement-rent"
@@ -628,7 +630,7 @@ export default function AgreementsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="agreement-off-day">Weekly Off Day</Label>
+              <Label htmlFor="agreement-off-day">{ft("Weekly Off Day")}</Label>
 
               <select
                 id="agreement-off-day"
@@ -640,13 +642,13 @@ export default function AgreementsPage() {
                 }
               >
                 {WEEKLY_OFF_DAYS.map(day => (
-                  <option key={day} value={day}>{day}</option>
+                  <option key={day} value={day}>{ft(day)}</option>
                 ))}
               </select>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="agreement-start">Start Date</Label>
+              <Label htmlFor="agreement-start">{ft("Start Date")}</Label>
 
               <Input
                 id="agreement-start"
@@ -667,7 +669,7 @@ export default function AgreementsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="agreement-notes">Notes (Optional)</Label>
+              <Label htmlFor="agreement-notes">{ft("Notes (Optional)")}</Label>
 
               <Textarea
                 id="agreement-notes"
@@ -680,9 +682,7 @@ export default function AgreementsPage() {
             {renewing && (
               <Alert>
                 <AlertDescription>
-                  The previous agreement will end one day before the new
-                  start date. Existing financial records remain protected
-                  by backend validation.
+                  {ft("The previous agreement will end one day before the new start date. Existing financial records remain protected by backend validation.")}
                 </AlertDescription>
               </Alert>
             )}
@@ -696,10 +696,10 @@ export default function AgreementsPage() {
               }
             >
               {saving
-                ? 'Saving...'
+                ? ft("Saving...")
                 : renewing
-                  ? 'Confirm Renewal'
-                  : 'Create Agreement'}
+                  ? ft("Confirm Renewal")
+                  : ft("Create Agreement")}
             </Button>
           </form>
         </DialogContent>
@@ -716,10 +716,10 @@ export default function AgreementsPage() {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  Agreement #{selected.agreementId}
+                  {ft("Agreement #")}{selected.agreementId}
                 </DialogTitle>
                 <DialogDescription>
-                  Rental terms and agreement history.
+                  {ft("Rental terms and agreement history.")}
                 </DialogDescription>
               </DialogHeader>
 
@@ -730,20 +730,20 @@ export default function AgreementsPage() {
                   ['Driver', selected.driverName],
                   ['Vehicle', selected.vehicleName],
                   ['Daily Rent', money(selected.dailyRent)],
-                  ['Weekly Off', selected.weeklyOffDay],
+                  ['Weekly Off', ft(selected.weeklyOffDay)],
                   ['Start Date', selected.startDate.slice(0, 10)],
-                  ['End Date', selected.endDate?.slice(0, 10) ?? 'Ongoing'],
+                  ['End Date', selected.endDate?.slice(0, 10) ?? ft("Ongoing")],
                   ['Assignment', `#${selected.assignmentId}`],
                   ['Notes', selected.notes || '—'],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-lg border p-3">
-                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="text-xs text-muted-foreground">{ft(label)}</p>
                     <p className="break-words font-medium">{value}</p>
                   </div>
                 ))}
               </div>
 
-              <h3 className="font-semibold">Agreement History</h3>
+              <h3 className="font-semibold">{ft("Agreement History")}</h3>
 
               <div className="space-y-3">
                 {history.map(agreement => (
@@ -753,15 +753,15 @@ export default function AgreementsPage() {
                   >
                     <div className="flex flex-wrap justify-between gap-2">
                       <span className="font-medium">
-                        Agreement #{agreement.agreementId}
+                        {ft("Agreement #")}{agreement.agreementId}
                       </span>
                       <AgreementStatus agreement={agreement} />
                     </div>
 
-                    <p>Daily Rent: {money(agreement.dailyRent)}</p>
-                    <p>Weekly Off: {agreement.weeklyOffDay}</p>
+                    <p>{ft("Daily Rent:")} {money(agreement.dailyRent)}</p>
+                    <p>{ft("Weekly Off:")} {ft(agreement.weeklyOffDay)}</p>
                     <p>
-                      {agreement.startDate.slice(0, 10)} — {agreement.endDate?.slice(0, 10) ?? 'Ongoing'}
+                      {agreement.startDate.slice(0, 10)} — {agreement.endDate?.slice(0, 10) ?? ft("Ongoing")}
                     </p>
                   </div>
                 ))}
@@ -773,14 +773,14 @@ export default function AgreementsPage() {
                     variant="outline"
                     onClick={() => openForm(selected)}
                   >
-                    Renew Agreement
+                    {ft("Renew Agreement")}
                   </Button>
 
                   <Button
                     variant="outline"
                     onClick={() => openEnd(selected)}
                   >
-                    End Agreement
+                    {ft("End Agreement")}
                   </Button>
                 </div>
               )}
@@ -799,27 +799,26 @@ export default function AgreementsPage() {
           {ending && (
             <>
               <DialogHeader>
-                <DialogTitle>End Agreement?</DialogTitle>
+                <DialogTitle>{ft("End Agreement?")}</DialogTitle>
                 <DialogDescription>
-                  {ending.driverName} — {ending.vehicleName}.
-                  The assignment will remain active.
+                  {ending.driverName} — {ending.vehicleName}{ft(". The assignment will remain active.")}
                 </DialogDescription>
               </DialogHeader>
 
               <form onSubmit={confirmEnd} className="space-y-4">
                 {endError && (
                   <Alert variant="destructive">
-                    <AlertDescription>{endError}</AlertDescription>
+                    <AlertDescription>{ft(endError)}</AlertDescription>
                   </Alert>
                 )}
 
                 <div className="rounded-lg border p-3 text-sm">
-                  <p>Daily Rent: {money(ending.dailyRent)}</p>
-                  <p>Start Date: {ending.startDate.slice(0, 10)}</p>
+                  <p>{ft("Daily Rent:")} {money(ending.dailyRent)}</p>
+                  <p>{ft("Start Date:")} {ending.startDate.slice(0, 10)}</p>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="agreement-end">End Date</Label>
+                  <Label htmlFor="agreement-end">{ft("End Date")}</Label>
 
                   <Input
                     id="agreement-end"
@@ -835,8 +834,7 @@ export default function AgreementsPage() {
 
                 <Alert>
                   <AlertDescription>
-                    Existing financial records and agreement history
-                    will be preserved.
+                    {ft("Existing financial records and agreement history will be preserved.")}
                   </AlertDescription>
                 </Alert>
 
@@ -847,7 +845,7 @@ export default function AgreementsPage() {
                     disabled={busy}
                     onClick={() => setEnding(null)}
                   >
-                    Cancel
+                    {ft("Cancel")}
                   </Button>
 
                   <Button
@@ -855,7 +853,7 @@ export default function AgreementsPage() {
                     variant="destructive"
                     disabled={busy}
                   >
-                    {busy ? 'Processing...' : 'Confirm End Agreement'}
+                    {busy ? ft("Processing...") : ft("Confirm End Agreement")}
                   </Button>
                 </div>
               </form>

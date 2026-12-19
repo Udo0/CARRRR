@@ -1,3 +1,5 @@
+import { useFleetText } from '../i18n/fleetText'
+import { useTranslation } from 'react-i18next'
 
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -61,13 +63,6 @@ const PENDING_KEY = 'carrr.pending-debt-operation.v1'
 
 const selectClass =
   'h-10 w-full rounded-md border bg-background px-3 text-sm'
-
-const money = (value: number) =>
-  new Intl.NumberFormat('en-EG', {
-    style: 'currency',
-    currency: 'EGP',
-    maximumFractionDigits: 2,
-  }).format(value)
 
 function todayDate() {
   const now = new Date()
@@ -170,6 +165,14 @@ function initializePendingStorage() {
 }
 
 export default function DebtsPage() {
+  const ft = useFleetText()
+  const { i18n } = useTranslation()
+  const money = (value: number) =>
+    new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
+      style: 'currency',
+      currency: 'EGP',
+      maximumFractionDigits: 2,
+    }).format(value)
   const [debts, setDebts] = useState<DriverDebt[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -573,11 +576,11 @@ function retryHistory() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">
-            Driver Debts
+            {ft("Driver Debts")}
           </h1>
 
           <p className="text-sm text-muted-foreground">
-            Manage balances, settlements and financial history.
+            {ft("Manage balances, settlements and financial history.")}
           </p>
         </div>
 
@@ -588,7 +591,7 @@ function retryHistory() {
             disabled={loading || submitting}
           >
             <RefreshCw className="size-4" />
-            Refresh
+            {ft("Refresh")}
           </Button>
 
           <Button
@@ -596,7 +599,7 @@ function retryHistory() {
             onClick={() => openForm('adjustment')}
           >
             <Plus className="size-4" />
-            Add Adjustment
+            {ft("Add Adjustment")}
           </Button>
         </div>
       </div>
@@ -604,7 +607,7 @@ function retryHistory() {
       {notice && (
         <Alert>
           <AlertDescription role="status">
-            {notice}
+            {ft(notice)}
           </AlertDescription>
         </Alert>
       )}
@@ -612,7 +615,7 @@ function retryHistory() {
       {storageError && (
         <Alert>
           <AlertDescription role="alert">
-            {storageError}
+            {ft(storageError)}
           </AlertDescription>
         </Alert>
       )}
@@ -620,18 +623,17 @@ function retryHistory() {
       {pending && (
         <Card className="border-amber-500/50">
           <CardHeader>
-            <CardTitle>Pending financial operation</CardTitle>
+            <CardTitle>{ft("Pending financial operation")}</CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-3">
             <p className="text-sm">
-              The previous operation requires confirmation.
-              New financial operations are temporarily blocked.
+              {ft("The previous operation requires confirmation. New financial operations are temporarily blocked.")}
             </p>
 
             <div className="grid gap-2 text-sm sm:grid-cols-2">
               <div>
-                Driver: {
+                {ft("Driver:")} {
                   debts.find(
                     driver => driver.driverId === pending.request.driverId
                   )?.fullName ?? `#${pending.request.driverId}`
@@ -639,33 +641,33 @@ function retryHistory() {
               </div>
 
               <div>
-                Amount: {money(pending.request.amount)}
+                {ft("Amount:")} {money(pending.request.amount)}
               </div>
 
               <div>
-                Date: {pending.request.transactionDate}
+                {ft("Date:")} {pending.request.transactionDate}
               </div>
 
               <div>
-                Operation: {
+                {ft("Operation:")} {
                   pending.kind === 'adjustment'
-                    ? 'Manual adjustment'
+                    ? ft("Manual adjustment")
                     : pending.request.settlementType === 'DriverSettlement'
-                      ? 'Driver payment'
-                      : 'Company refund'
+                      ? ft("Driver payment")
+                      : ft("Company refund")
                 }
               </div>
             </div>
 
             <p className="break-all text-xs text-muted-foreground">
-              Request ID: {pending.request.requestId}
+              {ft("Request ID:")} {pending.request.requestId}
             </p>
 
             <Button
               disabled={submitting || Boolean(storageError)}
               onClick={() => void executeRequest(pending)}
             >
-              {submitting ? 'Confirming...' : 'Retry Saved Operation'}
+              {submitting ? ft("Confirming...") : ft("Retry Saved Operation")}
             </Button>
           </CardContent>
         </Card>
@@ -674,14 +676,14 @@ function retryHistory() {
       {loadError ? (
         <Alert>
           <AlertDescription className="space-y-3">
-            <p role="alert">{loadError}</p>
+            <p role="alert">{ft(loadError)}</p>
             <Button variant="outline" onClick={refresh}>
-              Retry
+              {ft("Retry")}
             </Button>
           </AlertDescription>
         </Alert>
       ) : loading ? (
-        <div role="status" aria-label="Loading driver debts"
+        <div role="status" aria-label={ft("Loading driver debts")}
           className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           {Array.from({ length: 4 }, (_, index) => (
@@ -695,7 +697,7 @@ function retryHistory() {
               <Card key={stat.label}>
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-medium">
-                    {stat.label}
+                    {ft(stat.label)}
                   </CardTitle>
 
                   <stat.icon className="size-4 text-muted-foreground" />
@@ -712,38 +714,38 @@ function retryHistory() {
 
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 
               <Input
-                aria-label="Search drivers"
-                placeholder="Search drivers..."
-                className="pl-9"
+                aria-label={ft("Search drivers")}
+                placeholder={ft("Search drivers...")}
+                className="ps-9"
                 value={search}
                 onChange={event => setSearch(event.target.value)}
               />
             </div>
 
             <select
-              aria-label="Filter balances"
+              aria-label={ft("Filter balances")}
               className={`${selectClass} sm:w-48`}
               value={filter}
               onChange={event => setFilter(event.target.value as Filter)}
             >
-              <option value="all">All drivers</option>
-              <option value="debt">In debt</option>
-              <option value="liability">Company owes</option>
-              <option value="settled">Settled</option>
+              <option value="all">{ft("All drivers")}</option>
+              <option value="debt">{ft("In debt")}</option>
+              <option value="liability">{ft("Company owes")}</option>
+              <option value="settled">{ft("Settled")}</option>
             </select>
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Showing {visibleDebts.length} of {debts.length} drivers
+            {i18n.resolvedLanguage === 'ar' ? `عدد السائقين المعروضين: ${visibleDebts.length} من ${debts.length}` : `Showing ${visibleDebts.length} of ${debts.length} drivers`}
           </p>
 
           {visibleDebts.length === 0 ? (
             <Card>
               <CardContent className="py-10 text-center text-muted-foreground">
-                No matching driver balances.
+                {ft("No matching driver balances.")}
               </CardContent>
             </Card>
           ) : (
@@ -758,7 +760,7 @@ function retryHistory() {
                         </CardTitle>
 
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Driver #{driver.driverId}
+                          {ft("Driver #")}{driver.driverId}
                         </p>
                       </div>
 
@@ -766,7 +768,7 @@ function retryHistory() {
                         variant="outline"
                         className={statusClass(driver.balance)}
                       >
-                        {statusLabel(driver.balance)}
+                        {ft(statusLabel(driver.balance))}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -774,7 +776,7 @@ function retryHistory() {
                   <CardContent className="space-y-4">
                     <div>
                       <p className="text-xs text-muted-foreground">
-                        Outstanding balance
+                        {ft("Outstanding balance")}
                       </p>
 
                       <p className={`text-2xl font-semibold tabular-nums ${
@@ -796,7 +798,7 @@ function retryHistory() {
                         onClick={() => openHistory(driver)}
                       >
                         <Eye className="size-4" />
-                        View History
+                        {ft("View History")}
                       </Button>
 
                       <Button
@@ -805,7 +807,7 @@ function retryHistory() {
                         onClick={() => openForm('adjustment', driver)}
                       >
                         <Plus className="size-4" />
-                        Adjustment
+                        {ft("Adjustment")}
                       </Button>
 
                       {driver.balance !== 0 && (
@@ -815,8 +817,8 @@ function retryHistory() {
                         >
                           <Wallet className="size-4" />
                           {driver.balance > 0
-                            ? 'Collect Payment'
-                            : 'Issue Refund'}
+                            ? ft("Collect Payment")
+                            : ft("Issue Refund")}
                         </Button>
                       )}
                     </div>
@@ -845,17 +847,17 @@ function retryHistory() {
           <DialogHeader>
             <DialogTitle>
               {mode === 'history'
-                ? 'Transaction History'
+                ? ft("Transaction History")
                 : mode === 'adjustment'
-                  ? 'Add Financial Adjustment'
+                  ? ft("Add Financial Adjustment")
                   : balance > 0
-                    ? 'Collect Driver Payment'
-                    : 'Issue Company Refund'}
+                    ? ft("Collect Driver Payment")
+                    : ft("Issue Company Refund")}
             </DialogTitle>
 
             <DialogDescription>
               {selectedDriver?.fullName ??
-                'Select a driver to continue.'}
+                ft("Select a driver to continue.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -863,14 +865,14 @@ function retryHistory() {
             <div className="space-y-4">
               <div className="rounded-lg border p-3">
                 <p className="text-xs text-muted-foreground">
-                  Current balance
+                  {ft("Current balance")}
                 </p>
 
                 <p className="text-xl font-semibold">
                   {money(Math.abs(balance))}
                 </p>
 
-                <p>{statusLabel(balance)}</p>
+                <p>{ft(statusLabel(balance))}</p>
               </div>
 
               {historyLoading ? (
@@ -878,18 +880,18 @@ function retryHistory() {
               ) : historyError ? (
                 <Alert>
                   <AlertDescription className="space-y-2">
-                    <p>{historyError}</p>
+                    <p>{ft(historyError)}</p>
                     <Button
                       variant="outline"
                       onClick={retryHistory}
                     >
-                      Retry History
+                      {ft("Retry History")}
                     </Button>
                   </AlertDescription>
                 </Alert>
               ) : transactions.length === 0 ? (
                 <p className="py-6 text-center text-muted-foreground">
-                  No transactions recorded.
+                  {ft("No transactions recorded.")}
                 </p>
               ) : (
                 transactions.map(transaction => (
@@ -900,7 +902,7 @@ function retryHistory() {
                     <div className="flex flex-wrap justify-between gap-2">
                       <div>
                         <p className="font-medium">
-                          {transactionLabel(transaction)}
+                          {ft(transactionLabel(transaction))}
                         </p>
 
                         <p className="text-xs text-muted-foreground">
@@ -925,13 +927,13 @@ function retryHistory() {
 
                     {transaction.paymentMethod && (
                       <Badge variant="outline">
-                        {transaction.paymentMethod}
+                        {ft(transaction.paymentMethod)}
                       </Badge>
                     )}
 
                     {transaction.sourceDailyRecordId !== null && (
                       <p className="text-xs text-muted-foreground">
-                        Daily record #{transaction.sourceDailyRecordId}
+                        {ft("Daily record #")}{transaction.sourceDailyRecordId}
                       </p>
                     )}
 
@@ -945,12 +947,11 @@ function retryHistory() {
               )}
 
               <p className="text-xs text-muted-foreground">
-                Financial history is permanent.
-                Corrections require a new adjustment.
+                {ft("Financial history is permanent. Corrections require a new adjustment.")}
               </p>
 
               <Button variant="outline" onClick={closeDialog}>
-                Close
+                {ft("Close")}
               </Button>
             </div>
           ) : (
@@ -959,7 +960,7 @@ function retryHistory() {
               {formError && (
                 <Alert>
                   <AlertDescription role="alert">
-                    {formError}
+                    {ft(formError)}
                   </AlertDescription>
                 </Alert>
               )}
@@ -969,7 +970,7 @@ function retryHistory() {
                 className="space-y-4"
               >
                 <div className="space-y-2">
-                  <Label htmlFor="debt-driver">Driver</Label>
+                  <Label htmlFor="debt-driver">{ft("Driver")}</Label>
 
                   <select
                     id="debt-driver"
@@ -978,7 +979,7 @@ function retryHistory() {
                     disabled={mode === 'settlement'}
                     onChange={event => setDriverId(Number(event.target.value))}
                   >
-                    <option value={0}>Select driver</option>
+                    <option value={0}>{ft("Select driver")}</option>
 
                     {debts.map(driver => (
                       <option key={driver.driverId} value={driver.driverId}>
@@ -991,21 +992,21 @@ function retryHistory() {
                 {selectedDriver && (
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">
-                      Current balance
+                      {ft("Current balance")}
                     </p>
 
                     <p className="text-lg font-semibold">
                       {money(Math.abs(balance))}
                     </p>
 
-                    <p>{statusLabel(balance)}</p>
+                    <p>{ft(statusLabel(balance))}</p>
                   </div>
                 )}
 
                 {mode === 'adjustment' && (
                   <div className="space-y-2">
                     <Label htmlFor="debt-direction">
-                      Adjustment Type
+                      {ft("Adjustment Type")}
                     </Label>
 
                     <select
@@ -1017,11 +1018,11 @@ function retryHistory() {
                       )}
                     >
                       <option value="DriverOwesCompany">
-                        Increase driver debt
+                        {ft("Increase driver debt")}
                       </option>
 
                       <option value="CompanyOwesDriver">
-                        Credit driver balance
+                        {ft("Credit driver balance")}
                       </option>
                     </select>
                   </div>
@@ -1029,7 +1030,7 @@ function retryHistory() {
 
                 <div className="space-y-2">
                   <Label htmlFor="debt-date">
-                    Transaction Date
+                    {ft("Transaction Date")}
                   </Label>
 
                   <Input
@@ -1043,7 +1044,7 @@ function retryHistory() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="debt-amount">Amount (EGP)</Label>
+                  <Label htmlFor="debt-amount">{ft("Amount (EGP)")}</Label>
 
                   <Input
                     id="debt-amount"
@@ -1067,7 +1068,7 @@ function retryHistory() {
                         Math.min(Math.abs(balance), 99999999.99)
                       ))}
                     >
-                      Use Full Balance
+                      {ft("Use Full Balance")}
                     </Button>
                   )}
                 </div>
@@ -1075,7 +1076,7 @@ function retryHistory() {
                 {mode === 'settlement' && (
                   <div className="space-y-2">
                     <Label htmlFor="debt-method">
-                      Payment Method
+                      {ft("Payment Method")}
                     </Label>
 
                     <select
@@ -1088,7 +1089,7 @@ function retryHistory() {
                     >
                       {DEBT_PAYMENT_METHODS.map(method => (
                         <option key={method} value={method}>
-                          {method}
+                          {ft(method)}
                         </option>
                       ))}
                     </select>
@@ -1097,7 +1098,7 @@ function retryHistory() {
 
                 {mode === 'adjustment' && (
                   <div className="space-y-2">
-                    <Label htmlFor="debt-reason">Reason</Label>
+                    <Label htmlFor="debt-reason">{ft("Reason")}</Label>
 
                     <Input
                       id="debt-reason"
@@ -1111,7 +1112,7 @@ function retryHistory() {
 
                 <div className="space-y-2">
                   <Label htmlFor="debt-notes">
-                    Notes (optional)
+                    {ft("Notes (optional)")}
                   </Label>
 
                   <Textarea
@@ -1125,7 +1126,7 @@ function retryHistory() {
                 {selectedDriver && validMoney(previewAmount) && (
                   <div className="rounded-lg border bg-muted/40 p-3">
                     <p className="text-xs text-muted-foreground">
-                      Estimated balance after transaction
+                      {ft("Estimated balance after transaction")}
                     </p>
 
                     <p className="text-lg font-semibold">
@@ -1133,16 +1134,15 @@ function retryHistory() {
                     </p>
 
                     <p>
-                      {statusLabel(
+                      {ft(statusLabel(
                         Math.round(projectedBalance * 100) / 100
-                      )}
+                      ))}
                     </p>
                   </div>
                 )}
 
                 <p className="text-xs text-muted-foreground">
-                  This transaction will be permanently recorded.
-                  Verify the amount and driver before confirming.
+                  {ft("This transaction will be permanently recorded. Verify the amount and driver before confirming.")}
                 </p>
               </fieldset>
 
@@ -1153,7 +1153,7 @@ function retryHistory() {
                   disabled={submitting}
                   onClick={closeDialog}
                 >
-                  Cancel
+                  {ft("Cancel")}
                 </Button>
 
                 {pending ? (
@@ -1162,7 +1162,7 @@ function retryHistory() {
                     disabled={submitting || Boolean(storageError)}
                     onClick={() => void executeRequest(pending)}
                   >
-                    {submitting ? 'Confirming...' : 'Retry Saved Operation'}
+                    {submitting ? ft("Confirming...") : ft("Retry Saved Operation")}
                   </Button>
                 ) : (
                   <Button
@@ -1177,12 +1177,12 @@ function retryHistory() {
                     }
                   >
                     {submitting
-                      ? 'Saving...'
+                      ? ft("Saving...")
                       : mode === 'adjustment'
-                        ? 'Save Adjustment'
+                        ? ft("Save Adjustment")
                         : balance > 0
-                          ? 'Confirm Payment'
-                          : 'Confirm Refund'}
+                          ? ft("Confirm Payment")
+                          : ft("Confirm Refund")}
                   </Button>
                 )}
               </div>
