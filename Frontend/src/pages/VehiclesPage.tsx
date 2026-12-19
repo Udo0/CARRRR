@@ -1,3 +1,4 @@
+import { useFleetText } from '../i18n/fleetText'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
@@ -127,6 +128,9 @@ function licenseStatus(date: string | null) {
 }
 
 export default function VehiclesPage() {
+  const ft = useFleetText()
+  const vehicleText = (status: string) =>
+    ft(status === 'Archived' || status === 'Available' ? status + ' vehicle' : status)
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [assignedVehicleIds, setAssignedVehicleIds] =
@@ -402,15 +406,15 @@ export default function VehiclesPage() {
             <div key={action.label} className="relative group">
               <button
                 type="button"
-                aria-label={action.label}
+                aria-label={ft(action.label)}
                 disabled={busy || loading || action.disabled}
                 onClick={action.run}
                 className={`w-[52px] h-[52px] xl:w-9 xl:h-9 flex items-center justify-center rounded-xl border border-border hover:bg-brand-50 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-500 ${action.color}`}
               >
                 <Icon size={20} />
               </button>
-              <span className="pointer-events-none absolute bottom-full right-0 mb-2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 group-hover:delay-[1000ms] group-focus-within:opacity-100 transition-opacity z-20">
-                {action.label}
+              <span className="pointer-events-none absolute bottom-full end-0 mb-2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 group-hover:delay-[1000ms] group-focus-within:opacity-100 transition-opacity z-20">
+                {ft(action.label)}
               </span>
             </div>
           )
@@ -425,16 +429,16 @@ export default function VehiclesPage() {
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            Fleet Management
+          <p className="text-xs font-medium uppercase tracking-widest rtl:tracking-normal text-muted-foreground">
+            {ft("Fleet Management")}
           </p>
 
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Vehicles
+            {ft("Vehicles")}
           </h1>
 
           <p className="text-sm text-muted-foreground">
-            Manage vehicle information and license records.
+            {ft("Manage vehicle information and license records.")}
           </p>
         </div>
 
@@ -445,7 +449,7 @@ export default function VehiclesPage() {
           className="h-10 w-full gap-2 px-4 text-sm sm:w-auto"
         >
           <Plus className="size-4" />
-          Add Vehicle
+          {ft("Add Vehicle")}
         </Button>
       </div>
 
@@ -488,7 +492,7 @@ export default function VehiclesPage() {
             <Card key={card.label}>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  {card.label}
+                  {ft(card.label)}
                 </CardTitle>
 
                 <div className="rounded-lg bg-muted p-2.5">
@@ -506,7 +510,7 @@ export default function VehiclesPage() {
                 )}
 
                 <p className="text-xs text-muted-foreground">
-                  {card.description}
+                  {ft(card.description)}
                 </p>
               </CardContent>
             </Card>
@@ -516,7 +520,7 @@ export default function VehiclesPage() {
 
       {actionError && (
         <Alert variant="destructive" className="p-4">
-          <AlertDescription>{actionError}</AlertDescription>
+          <AlertDescription>{ft(actionError)}</AlertDescription>
         </Alert>
       )}
 
@@ -529,16 +533,16 @@ export default function VehiclesPage() {
         }}
       >
         <TabsList className="h-auto w-full flex-wrap sm:w-auto">
-          <TabsTrigger value="all">All ({fleet.length})</TabsTrigger>
-          <TabsTrigger value="active">Active ({active.length})</TabsTrigger>
-          <TabsTrigger value="available">Available ({available.length})</TabsTrigger>
-          <TabsTrigger value="archived">Archived ({archived.length})</TabsTrigger>
+          <TabsTrigger value="all">{ft("All")} ({fleet.length})</TabsTrigger>
+          <TabsTrigger value="active">{ft("Active")} ({active.length})</TabsTrigger>
+          <TabsTrigger value="available">{ft('Available vehicle')} ({available.length})</TabsTrigger>
+          <TabsTrigger value="archived">{ft('Archived vehicle')} ({archived.length})</TabsTrigger>
         </TabsList>
       </Tabs>
 
       {success && (
         <div role="status" className="bg-brand-50 border border-border p-4 rounded-lg text-brand-700">
-          {success}
+          {ft(success)}
         </div>
       )}
 
@@ -550,10 +554,10 @@ export default function VehiclesPage() {
             <Search size={18} className="text-gray-400" />
 
             <Input
-              aria-label="Search vehicles"
+              aria-label={ft("Search vehicles")}
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search by brand, model or plate..."
+              placeholder={ft("Search by brand, model or plate...")}
               className="h-10 border-0 bg-transparent text-sm shadow-none focus-visible:ring-0"
             />
           </div>
@@ -562,7 +566,7 @@ export default function VehiclesPage() {
             type="button"
             variant="outline"
             size="icon-lg"
-            aria-label="Refresh vehicles"
+            aria-label={ft("Refresh vehicles")}
             disabled={loading}
             onClick={refreshVehicles}
             className="size-10"
@@ -575,10 +579,10 @@ export default function VehiclesPage() {
         {loading && (
           <div
             role="status"
-            aria-label="Loading vehicles"
+            aria-label={ft("Loading vehicles")}
             className="space-y-3 p-5"
           >
-            <span className="sr-only">Loading vehicles...</span>
+            <span className="sr-only">{ft("Loading vehicles...")}</span>
             {Array.from({ length: 4 }, (_, index) => (
               <Skeleton key={index} className="h-16 w-full" />
             ))}
@@ -587,14 +591,14 @@ export default function VehiclesPage() {
 
         {error && (
           <p role="alert" className="p-5 text-red-700">
-            {error}
+            {ft(error)}
           </p>
         )}
 
         {!loading && !error && (
           <div className="hidden xl:block overflow-x-auto pb-8">
 
-            <Table className="w-full text-left text-sm whitespace-nowrap">
+            <Table className="w-full text-start text-sm whitespace-nowrap">
 
               <TableHeader className="bg-muted/50 text-foreground">
                 <TableRow>
@@ -607,7 +611,7 @@ export default function VehiclesPage() {
                     'Actions',
                   ].map(label => (
                     <TableHead key={label} className="px-5 py-4 font-medium">
-                      {label}
+                      {ft(label)}
                     </TableHead>
                   ))}
                 </TableRow>
@@ -638,7 +642,7 @@ export default function VehiclesPage() {
                               {vehicle.brand} {vehicle.model}
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                              {vehicle.vehicleYear ?? 'Unknown year'}
+                              {vehicle.vehicleYear ?? ft("Unknown year")}
                             </p>
                           </div>
 
@@ -650,7 +654,7 @@ export default function VehiclesPage() {
                       </TableCell>
 
                       <TableCell className="px-5 py-4">
-                        {vehicle.ownershipType ?? '-'}
+                        {ft(vehicle.ownershipType ?? '-')}
                       </TableCell>
 
                       <TableCell className="px-5 py-4">
@@ -664,10 +668,10 @@ export default function VehiclesPage() {
                             : assignedVehicleIds.includes(vehicle.vehicleId)
                               ? 'bg-green-100 text-green-700'
                               : 'bg-amber-100 text-amber-700'}>
-                            {vehicleStatus(vehicle)}
+                            {vehicleText(vehicleStatus(vehicle))}
                           </Badge>
                           {!vehicle.isArchived && (
-                            <Badge variant="outline" className={status.color}>{status.label}</Badge>
+                            <Badge variant="outline" className={status.color}>{ft(status.label)}</Badge>
                           )}
                         </div>
                       </TableCell>
@@ -683,7 +687,7 @@ export default function VehiclesPage() {
                 {filtered.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={6} className="p-10 text-center text-muted-foreground">
-                      No vehicles found.
+                      {ft("No vehicles found.")}
                     </TableCell>
                   </TableRow>
                 )}
@@ -722,27 +726,27 @@ export default function VehiclesPage() {
 
                 <div className="space-y-3 my-4 border-y border-border py-4 text-sm">
                   <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">License Plate</span>
+                    <span className="text-muted-foreground">{ft("License Plate")}</span>
                     <span className="font-medium break-all">{vehicle.licensePlate ?? '-'}</span>
                   </div>
 
                   <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">License Expiry</span>
+                    <span className="text-muted-foreground">{ft("License Expiry")}</span>
                     <span>{vehicle.licenseExpiryDate ?? '-'}</span>
                   </div>
 
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-muted-foreground">Status</span>
+                    <span className="text-muted-foreground">{ft("Status")}</span>
                     <div className="flex flex-wrap gap-1">
                           <Badge variant="outline" className={vehicle.isArchived
                             ? 'bg-gray-100 text-gray-600'
                             : assignedVehicleIds.includes(vehicle.vehicleId)
                               ? 'bg-green-100 text-green-700'
                               : 'bg-amber-100 text-amber-700'}>
-                            {vehicleStatus(vehicle)}
+                            {vehicleText(vehicleStatus(vehicle))}
                           </Badge>
                           {!vehicle.isArchived && (
-                            <Badge variant="outline" className={status.color}>{status.label}</Badge>
+                            <Badge variant="outline" className={status.color}>{ft(status.label)}</Badge>
                           )}
                         </div>
                   </div>
@@ -755,7 +759,7 @@ export default function VehiclesPage() {
 
           {filtered.length === 0 && (
             <p className="text-center text-muted-foreground p-6">
-              No vehicles found.
+              {ft("No vehicles found.")}
             </p>
           )}
         </div>
@@ -772,10 +776,10 @@ export default function VehiclesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-base font-semibold">
               {confirmation?.action === 'delete'
-                ? 'Permanently delete vehicle?'
+                ? ft("Permanently delete vehicle?")
                 : confirmation?.action === 'archive'
-                  ? 'Archive vehicle?'
-                  : 'Restore vehicle?'}
+                  ? ft("Archive vehicle?")
+                  : ft("Restore vehicle?")}
             </AlertDialogTitle>
 
             <AlertDialogDescription className="text-sm">
@@ -786,10 +790,10 @@ export default function VehiclesPage() {
                   ({confirmation.vehicle.licensePlate ?? '-'})
                   {'. '}
                   {confirmation.action === 'delete'
-                    ? 'This action cannot be undone.'
+                    ? ft("This action cannot be undone.")
                     : confirmation.action === 'archive'
-                      ? 'This vehicle will move to the archived fleet.'
-                      : 'This vehicle will return to the fleet.'}
+                      ? ft("This vehicle will move to the archived fleet.")
+                      : ft("This vehicle will return to the fleet.")}
                 </>
               )}
             </AlertDialogDescription>
@@ -797,7 +801,7 @@ export default function VehiclesPage() {
 
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>
-              Cancel
+              {ft("Cancel")}
             </AlertDialogCancel>
 
             <AlertDialogAction
@@ -818,12 +822,12 @@ export default function VehiclesPage() {
               }}
             >
               {busy
-                ? 'Processing...'
+                ? ft("Processing...")
                 : confirmation?.action === 'delete'
-                  ? 'Delete Vehicle'
+                  ? ft("Delete Vehicle")
                   : confirmation?.action === 'archive'
-                    ? 'Archive Vehicle'
-                    : 'Restore Vehicle'}
+                    ? ft("Archive Vehicle")
+                    : ft("Restore Vehicle")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -845,13 +849,13 @@ export default function VehiclesPage() {
         >
           <DialogHeader className="pr-8">
             <DialogTitle className="text-lg font-semibold">
-              {selected ? 'Vehicle Details' : 'Vehicle History'}
+              {selected ? ft("Vehicle Details") : ft("Vehicle History")}
             </DialogTitle>
 
             <DialogDescription>
               {selected
-                ? 'Review vehicle information and license records.'
-                : 'Review assignments, agreements, daily records and expenses.'}
+                ? ft("Review vehicle information and license records.")
+                : ft("Review assignments, agreements, daily records and expenses.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -866,12 +870,12 @@ export default function VehiclesPage() {
                     ['Chassis Number', selected.chassisNumber],
                     ['Engine Number', selected.engineNumber],
                     ['License Expiry', selected.licenseExpiryDate],
-                    ['Ownership', selected.ownershipType],
-                    ['Status', vehicleStatus(selected)],
+                    ['Ownership', ft(selected.ownershipType)],
+                    ['Status', vehicleText(vehicleStatus(selected))],
                     ['Archived At', selected.archivedAt],
                   ].map(([label, value]) => (
                     <div key={label} className="rounded-lg border border-border bg-muted/30 p-4">
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dt className="text-xs text-muted-foreground">{ft(label)}</dt>
                       <dd className="font-medium mt-1 break-all">{value ?? '-'}</dd>
                     </div>
                   ))}
@@ -879,11 +883,11 @@ export default function VehiclesPage() {
               )}
 
               {historyId !== null && !history && !historyError && (
-                <p>Loading history...</p>
+                <p>{ft("Loading history...")}</p>
               )}
 
               {historyError && (
-                <p role="alert" className="text-red-600">{historyError}</p>
+                <p role="alert" className="text-red-600">{ft(historyError)}</p>
               )}
 
               {history && (
@@ -900,12 +904,12 @@ export default function VehiclesPage() {
                   ] as const).map(([label, records]) => (
                     <details key={label} className="rounded-lg border border-border p-4">
                       <summary className="font-medium cursor-pointer text-brand-700">
-                        {label} ({records.length})
+                        {ft(label)} ({records.length})
                       </summary>
 
                       <div className="space-y-3 mt-4">
                         {records.length === 0 && (
-                          <p className="text-sm text-muted-foreground">No records.</p>
+                          <p className="text-sm text-muted-foreground">{ft("No records.")}</p>
                         )}
 
                         {records.map((record, index) => (
@@ -948,12 +952,12 @@ export default function VehiclesPage() {
           <DialogHeader className="pr-8">
             <DialogTitle className="text-lg font-semibold">
               {editing === null
-                ? 'Add New Vehicle'
-                : 'Edit Vehicle'}
+                ? ft("Add New Vehicle")
+                : ft("Edit Vehicle")}
             </DialogTitle>
 
             <DialogDescription>
-              Company-owned vehicle information
+              {ft("Company-owned vehicle information")}
             </DialogDescription>
           </DialogHeader>
 
@@ -972,7 +976,7 @@ export default function VehiclesPage() {
                   <label key={key} className="block">
 
                     <span className="mb-2 block text-sm font-medium text-foreground">
-                      {label}
+                      {ft(label)}
                     </span>
 
                     <Input
@@ -991,7 +995,7 @@ export default function VehiclesPage() {
 
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-foreground">
-                    Model Year
+                    {ft("Model Year")}
                   </span>
 
                   <Input
@@ -1010,7 +1014,7 @@ export default function VehiclesPage() {
 
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-foreground">
-                    License Expiry Date
+                    {ft("License Expiry Date")}
                   </span>
 
                   <Input
@@ -1029,7 +1033,7 @@ export default function VehiclesPage() {
 
               {formError && (
                 <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
-                  {formError}
+                  {ft(formError)}
                 </p>
               )}
 
@@ -1041,7 +1045,7 @@ export default function VehiclesPage() {
                   onClick={() => setModalOpen(false)}
                   variant="outline" className="h-10 px-5 text-sm"
                 >
-                  Cancel
+                  {ft("Cancel")}
                 </Button>
 
                 <Button
@@ -1049,7 +1053,7 @@ export default function VehiclesPage() {
                   disabled={saving}
                   className="h-10 px-5 text-sm"
                 >
-                  {saving ? 'Saving...' : 'Save Vehicle'}
+                  {saving ? ft("Saving...") : ft("Save Vehicle")}
                 </Button>
 
               </div>

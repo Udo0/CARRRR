@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import {
@@ -48,20 +49,6 @@ import type {
   RevenueForecast,
 } from '../api/dashboard'
 
-const currencyFormatter = new Intl.NumberFormat('en-EG', {
-  style: 'currency',
-  currency: 'EGP',
-  maximumFractionDigits: 2,
-})
-
-const monthFormatter = new Intl.DateTimeFormat('en-GB', {
-  month: 'long',
-  year: 'numeric',
-})
-
-const money = (value: number) =>
-  currencyFormatter.format(value)
-
 type DashboardResult = {
   requestKey: string
   data: DashboardData | null
@@ -71,25 +58,25 @@ type DashboardResult = {
 
 const quickLinks = [
   {
-    title: 'Daily Records',
+    title: 'navigation.dailyRecords',
     path: '/daily-records',
     icon: CalendarDays,
     ready: false,
   },
   {
-    title: 'Vehicles',
+    title: 'navigation.vehicles',
     path: '/vehicles',
     icon: CarFront,
     ready: true,
   },
   {
-    title: 'Drivers',
+    title: 'navigation.drivers',
     path: '/drivers',
     icon: Users,
     ready: false,
   },
   {
-    title: 'Expenses',
+    title: 'navigation.expenses',
     path: '/expenses',
     icon: Wallet,
     ready: false,
@@ -97,10 +84,12 @@ const quickLinks = [
 ]
 
 function DashboardLoading() {
+  const { t } = useTranslation()
+
   return (
     <div
       role="status"
-      aria-label="Loading dashboard"
+      aria-label={t('dashboardPage.loading')}
       className="space-y-4"
     >
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
@@ -119,6 +108,23 @@ function DashboardLoading() {
 }
 
 export default function DashboardPage() {
+  const { t, i18n } = useTranslation()
+  const isArabic = i18n.resolvedLanguage === 'ar'
+
+  const currencyFormatter = new Intl.NumberFormat(isArabic ? 'ar-EG-u-nu-latn' : 'en-EG', {
+    style: 'currency',
+    currency: 'EGP',
+    maximumFractionDigits: 2,
+  })
+
+  const monthFormatter = new Intl.DateTimeFormat(isArabic ? 'ar-EG-u-nu-latn' : 'en-GB', {
+    month: 'long',
+    year: 'numeric',
+  })
+
+  const money = (value: number) =>
+    currencyFormatter.format(value)
+
   const [period, setPeriod] = useState(() => {
     const today = new Date()
 
@@ -169,7 +175,7 @@ export default function DashboardPage() {
             requestKey,
             data: null,
             forecast: null,
-            error: 'Unable to load dashboard data.',
+            error: 'dashboardPage.loadError',
           })
         }
       }
@@ -195,28 +201,28 @@ export default function DashboardPage() {
 
   const cards = data && forecast ? [
     {
-      title: 'Collected Revenue',
+      title: t('dashboardPage.collectedRevenue'),
       value: money(data.amountPaid),
       icon: Wallet,
       color: 'text-primary',
       description: monthLabel,
     },
     {
-      title: 'Expected Revenue',
+      title: t('dashboardPage.expectedRevenue'),
       value: money(forecast.expectedMonthlyRevenue),
       icon: TrendingUp,
       color: 'text-primary',
       description: monthLabel,
     },
     {
-      title: 'Company Maintenance',
+      title: t('dashboardPage.maintenance'),
       value: money(data.companyMaintenancePaid),
       icon: Wrench,
       color: 'text-primary',
       description: monthLabel,
     },
     {
-      title: 'Outstanding Driver Debt',
+      title: t('dashboardPage.driverDebt'),
       value: money(data.outstandingDriverDebt),
       icon: AlertCircle,
       color: data.redAlerts > 0
@@ -224,17 +230,17 @@ export default function DashboardPage() {
         : data.yellowAlerts > 0
           ? 'text-amber-600'
           : 'text-primary',
-      description: 'Current balance',
+      description: t('dashboardPage.currentBalance'),
     },
     {
-      title: 'Collection Rate',
+      title: t('dashboardPage.collectionRate'),
       value: `${data.collectionRate.toFixed(1)}%`,
       icon: Percent,
       color: 'text-primary',
-      description: 'Recorded rent',
+      description: t('dashboardPage.recordedRent'),
     },
     {
-      title: 'Pending Daily Records',
+      title: t('dashboardPage.pendingRecords'),
       value: String(forecast.pendingDailyRecords),
       icon: CalendarDays,
       color: 'text-primary',
@@ -247,23 +253,23 @@ export default function DashboardPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            Monthly overview
+          <p className="mb-1 text-xs font-medium uppercase tracking-widest rtl:tracking-normal text-muted-foreground">
+            {t('dashboardPage.monthlyOverview')}
           </p>
 
-          <h2 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
-            Fleet Overview
+          <h2 className="text-2xl font-semibold tracking-tight rtl:tracking-normal text-foreground md:text-3xl">
+            {t('dashboardPage.fleetOverview')}
           </h2>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            Monitor your fleet and financial performance.
+            {t('dashboardPage.description')}
           </p>
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <Input
             type="month"
-            aria-label="Select reporting month"
+            aria-label={t('dashboardPage.selectMonth')}
             min="1900-01"
             max="9998-12"
             value={`${year}-${String(month).padStart(2, '0')}`}
@@ -290,7 +296,7 @@ export default function DashboardPage() {
             variant="outline"
             size="icon"
             className="size-11 shrink-0"
-            aria-label="Refresh dashboard"
+            aria-label={t('dashboardPage.refresh')}
             disabled={loading}
             onClick={refreshDashboard}
           >
@@ -311,14 +317,14 @@ export default function DashboardPage() {
               className="flex flex-wrap items-center justify-between gap-3"
             >
               <p className="text-sm text-red-600">
-                {error}
+                {t(error)}
               </p>
 
               <Button
                 variant="outline"
                 onClick={refreshDashboard}
               >
-                Try again
+                {t('dashboardPage.retry')}
               </Button>
             </div>
           </CardContent>
@@ -364,11 +370,11 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                Monthly Revenue Progress
+                {t('dashboardPage.monthlyProgress')}
               </CardTitle>
 
               <CardDescription>
-                Collected revenue against the monthly forecast
+                {t('dashboardPage.progressDescription')}
               </CardDescription>
             </CardHeader>
 
@@ -377,7 +383,7 @@ export default function DashboardPage() {
                 <>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm text-muted-foreground">
-                      Forecast achievement
+                      {t('dashboardPage.achievement')}
                     </span>
 
                     <span className="text-xl font-semibold tabular-nums text-primary">
@@ -387,22 +393,22 @@ export default function DashboardPage() {
 
                   <Progress
                     value={Math.min(100, Math.max(0, revenueProgress))}
-                    aria-label="Monthly revenue progress"
+                    aria-label={t('dashboardPage.progressLabel')}
                   />
 
                   <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
                     <span>
-                      {money(data.amountPaid)} collected
+                      {t('dashboardPage.collectedAmount', { amount: money(data.amountPaid) })}
                     </span>
 
                     <span>
-                      {money(forecast.expectedMonthlyRevenue)} expected
+                      {t('dashboardPage.expectedAmount', { amount: money(forecast.expectedMonthlyRevenue) })}
                     </span>
                   </div>
                 </>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No expected revenue for this period.
+                  {t('dashboardPage.noForecast')}
                 </p>
               )}
             </CardContent>
@@ -411,7 +417,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                Quick Navigation
+                {t('dashboardPage.quickNavigation')}
               </CardTitle>
             </CardHeader>
 
@@ -429,17 +435,17 @@ export default function DashboardPage() {
 
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium sm:text-sm">
-                        {item.title}
+                        {t(item.title)}
                       </p>
 
                       {!item.ready && (
                         <p className="text-xs text-muted-foreground">
-                          Coming soon
+                          {t('dashboardPage.comingSoon')}
                         </p>
                       )}
                     </div>
 
-                    <ArrowRight className="hidden size-4 shrink-0 sm:block" />
+                    <ArrowRight className="rtl:rotate-180 hidden size-4 shrink-0 sm:block" />
                   </Link>
                 )
               })}
@@ -452,30 +458,30 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <TrendingUp className="size-4 text-primary" />
-                  Revenue Breakdown
+                  {t('dashboardPage.breakdown')}
                 </CardTitle>
               </CardHeader>
 
               <CardContent className="divide-y">
                 {[
                   {
-                    label: 'Recorded rent due',
+                    label: t('dashboardPage.rentDue'),
                     value: data.rentDue,
                   },
                   {
-                    label: 'Actual collected',
+                    label: t('dashboardPage.actualCollected'),
                     value: data.amountPaid,
                   },
                   {
-                    label: 'Recorded rent shortfall',
+                    label: t('dashboardPage.shortfall'),
                     value: data.driverRentShortfall,
                   },
                   {
-                    label: 'Remaining expected',
+                    label: t('dashboardPage.remaining'),
                     value: forecast.remainingExpectedRevenue,
                   },
                   {
-                    label: 'Unrecorded expected',
+                    label: t('dashboardPage.unrecorded'),
                     value: forecast.unrecordedExpectedRevenue,
                   },
                 ].map(item => (
@@ -499,17 +505,17 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Receipt className="size-4 text-primary" />
-                  Financial Alerts
+                  {t('dashboardPage.alerts')}
                 </CardTitle>
 
                 <CardDescription>
-                  Current driver balances
+                  {t('dashboardPage.balances')}
                 </CardDescription>
               </CardHeader>
 
               <CardContent className="space-y-3">
                 <div className="flex items-center justify-between gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-                  <span>Yellow debt alerts</span>
+                  <span>{t('dashboardPage.yellowAlerts')}</span>
 
                   <Badge variant="outline">
                     {data.yellowAlerts}
@@ -517,7 +523,7 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 rounded-md bg-red-50 p-3 text-sm text-red-700">
-                  <span>Red debt alerts</span>
+                  <span>{t('dashboardPage.redAlerts')}</span>
 
                   <Badge variant="outline">
                     {data.redAlerts}
@@ -525,7 +531,7 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 rounded-md bg-brand-50 p-3 text-sm">
-                  <span>Company owes drivers</span>
+                  <span>{t('dashboardPage.companyOwes')}</span>
 
                   <strong className="tabular-nums">
                     {money(data.companyOwesDrivers)}
@@ -540,11 +546,11 @@ export default function DashboardPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <CarFront className="size-4 text-primary" />
-                Vehicle Performance
+                {t('dashboardPage.vehiclePerformance')}
               </CardTitle>
 
               <CardDescription>
-                Monthly financial overview per vehicle
+                {t('dashboardPage.vehicleDescription')}
               </CardDescription>
             </CardHeader>
 
@@ -552,21 +558,21 @@ export default function DashboardPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Vehicle</TableHead>
-                    <TableHead className="text-right">
-                      Rent Due
+                    <TableHead className="text-start">{t('dashboardPage.vehicle')}</TableHead>
+                    <TableHead className="text-end">
+                      {t('dashboardPage.due')}
                     </TableHead>
-                    <TableHead className="text-right">
-                      Collected
+                    <TableHead className="text-end">
+                      {t('dashboardPage.collected')}
                     </TableHead>
-                    <TableHead className="text-right">
-                      Shortfall
+                    <TableHead className="text-end">
+                      {t('dashboardPage.deficit')}
                     </TableHead>
-                    <TableHead className="text-right">
-                      Company Maintenance
+                    <TableHead className="text-end">
+                      {t('dashboardPage.maintenance')}
                     </TableHead>
-                    <TableHead className="text-right">
-                      Collection Rate
+                    <TableHead className="text-end">
+                      {t('dashboardPage.collectionRate')}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -578,23 +584,23 @@ export default function DashboardPage() {
                         {vehicle.vehicleName}
                       </TableCell>
 
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="text-end tabular-nums">
                         {money(vehicle.rentDue)}
                       </TableCell>
 
-                      <TableCell className="text-right tabular-nums text-primary">
+                      <TableCell className="text-end tabular-nums text-primary">
                         {money(vehicle.amountPaid)}
                       </TableCell>
 
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="text-end tabular-nums">
                         {money(vehicle.driverRentShortfall)}
                       </TableCell>
 
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="text-end tabular-nums">
                         {money(vehicle.companyMaintenancePaid)}
                       </TableCell>
 
-                      <TableCell className="text-right font-medium tabular-nums">
+                      <TableCell className="text-end font-medium tabular-nums">
                         {vehicle.collectionRate.toFixed(1)}%
                       </TableCell>
                     </TableRow>
@@ -606,7 +612,7 @@ export default function DashboardPage() {
                         colSpan={6}
                         className="py-8 text-center text-muted-foreground"
                       >
-                        No vehicle records found.
+                        {t('dashboardPage.noVehicles')}
                       </TableCell>
                     </TableRow>
                   )}
@@ -616,7 +622,7 @@ export default function DashboardPage() {
           </Card>
 
           <footer className="py-3 text-center text-xs text-muted-foreground">
-            Carrr | Fleet & Rental Management
+            Carrr | {t('dashboardPage.footer')}
           </footer>
         </>
       )}

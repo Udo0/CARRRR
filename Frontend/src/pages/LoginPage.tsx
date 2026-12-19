@@ -1,5 +1,6 @@
 
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import {
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 
 import { login } from '../api/auth'
+import LanguageSwitcher from '../components/LanguageSwitcher'
 import type { LoginResponse } from '../types/auth'
 
 interface Props {
@@ -20,6 +22,8 @@ interface Props {
 }
 
 export default function LoginPage({ onLogin }: Props) {
+  const { t } = useTranslation()
+
   const [copyrightYear] = useState(() => new Date().getFullYear())
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -45,14 +49,14 @@ export default function LoginPage({ onLogin }: Props) {
         const status = err.status
 
         if (status === 401) {
-          setError('Incorrect password.')
+          setError('loginPage.incorrectPassword')
         } else if (status === 429) {
-          setError('Too many attempts. Try again in one minute.')
+          setError('loginPage.tooManyAttempts')
         } else {
-          setError('Unable to connect. Please try again.')
+          setError('loginPage.connectionError')
         }
       } else {
-        setError('An unexpected error occurred.')
+        setError('loginPage.unexpectedError')
       }
     } finally {
       setLoading(false)
@@ -73,15 +77,19 @@ export default function LoginPage({ onLogin }: Props) {
             <h1 className="text-3xl font-bold tracking-tight text-brand-700">
               Carrr
             </h1>
-            <p className="text-[10px] tracking-[0.2em] text-gray-500">
-              FLEET MANAGEMENT
+            <p className="text-[10px] tracking-[0.2em] rtl:tracking-normal text-gray-500">
+              {t('loginPage.fleetManagement')}
             </p>
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 text-sm text-brand-700">
-          <ShieldCheck size={18} />
-          Owner Portal
+        <div className="flex items-center gap-3">
+          <LanguageSwitcher />
+
+          <div className="hidden sm:flex items-center gap-2 text-sm text-brand-700">
+            <ShieldCheck size={18} />
+            {t('loginPage.ownerPortal')}
+          </div>
         </div>
 
       </header>
@@ -97,11 +105,11 @@ export default function LoginPage({ onLogin }: Props) {
             </div>
 
             <h2 className="text-3xl font-semibold tracking-tight text-brand-900">
-              Welcome back
+              {t('loginPage.welcome')}
             </h2>
 
             <p className="text-gray-500 mt-2 text-sm">
-              Sign in to manage your fleet.
+              {t('loginPage.description')}
             </p>
 
           </div>
@@ -110,12 +118,12 @@ export default function LoginPage({ onLogin }: Props) {
 
             <div>
               <label className="block text-sm font-medium mb-2">
-                Account
+                {t('loginPage.account')}
               </label>
 
               <div className="flex items-center gap-3 bg-brand-50 border border-brand-100 rounded-lg p-3.5">
                 <UserRound size={18} className="text-brand-700" />
-                <span className="text-sm">Owner</span>
+                <span className="text-sm">{t('loginPage.owner')}</span>
               </div>
             </div>
 
@@ -124,7 +132,7 @@ export default function LoginPage({ onLogin }: Props) {
                 htmlFor="password"
                 className="block text-sm font-medium mb-2"
               >
-                Password
+                {t('loginPage.password')}
               </label>
 
               <div className="flex items-center gap-3 border border-brand-100 rounded-lg p-3.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-50">
@@ -136,7 +144,7 @@ export default function LoginPage({ onLogin }: Props) {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={t('loginPage.passwordPlaceholder')}
                   autoComplete="current-password"
                   required
                   className="flex-1 min-w-0 bg-transparent outline-none text-base text-brand-900"
@@ -144,7 +152,7 @@ export default function LoginPage({ onLogin }: Props) {
 
                 <button
                   type="button"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t('loginPage.hidePassword') : t('loginPage.showPassword')}
                   onClick={() => setShowPassword(!showPassword)}
                   className="shrink-0 flex size-11 items-center justify-center text-gray-500 hover:text-brand-700"
                 >
@@ -161,7 +169,7 @@ export default function LoginPage({ onLogin }: Props) {
                 role="alert"
                 className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm"
               >
-                {error}
+                {t(error)}
               </div>
             )}
 
@@ -170,15 +178,15 @@ export default function LoginPage({ onLogin }: Props) {
               disabled={loading}
               className="w-full flex items-center justify-center gap-2 bg-brand-700 hover:bg-brand-600 text-white rounded-lg py-3.5 font-semibold transition-colors disabled:opacity-50"
             >
-              {loading ? 'Signing in...' : 'Sign in'}
-              {!loading && <ArrowRight size={18} />}
+              {loading ? t('loginPage.signingIn') : t('loginPage.signIn')}
+              {!loading && <ArrowRight size={18} className="rtl:rotate-180" />}
             </button>
 
           </form>
 
           <div className="border-t border-brand-100 mt-8 pt-5 flex items-center justify-center gap-2 text-xs text-gray-500">
             <ShieldCheck size={15} />
-            Authorized owner access only
+            {t('loginPage.authorizedOnly')}
           </div>
 
         </section>
@@ -186,7 +194,7 @@ export default function LoginPage({ onLogin }: Props) {
       </div>
 
       <footer className="border-t border-brand-100 py-5 px-6 text-center text-xs text-gray-500">
-        Carrr © {copyrightYear} — Fleet & Rental Management
+        Carrr © {copyrightYear} — {t('loginPage.footer')}
       </footer>
 
     </main>

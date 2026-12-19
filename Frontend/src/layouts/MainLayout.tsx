@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 
 import {
@@ -37,37 +38,38 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useSidebar } from '@/hooks/use-sidebar'
+import LanguageSwitcher from '@/components/LanguageSwitcher'
 
 const navigation = [
   {
-    label: 'Overview',
+    label: 'mainLayout.overview',
     items: [
-      { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+      { name: 'navigation.dashboard', path: '/dashboard', icon: LayoutDashboard },
     ],
   },
   {
-    label: 'Fleet Management',
+    label: 'mainLayout.fleetManagement',
     items: [
-      { name: 'Vehicles', path: '/vehicles', icon: CarFront },
-      { name: 'Drivers', path: '/drivers', icon: Users },
-      { name: 'Assignments', path: '/assignments', icon: Link2 },
-      { name: 'Agreements', path: '/agreements', icon: FileText },
+      { name: 'navigation.vehicles', path: '/vehicles', icon: CarFront },
+      { name: 'navigation.drivers', path: '/drivers', icon: Users },
+      { name: 'navigation.assignments', path: '/assignments', icon: Link2 },
+      { name: 'navigation.agreements', path: '/agreements', icon: FileText },
     ],
   },
   {
-    label: 'Operations',
+    label: 'mainLayout.operations',
     items: [
-      { name: 'Daily Records', path: '/daily-records', icon: CalendarDays },
-      { name: 'Expenses', path: '/expenses', icon: Wrench },
-      { name: 'Driver Debts', path: '/debts', icon: Wallet },
+      { name: 'navigation.dailyRecords', path: '/daily-records', icon: CalendarDays },
+      { name: 'navigation.expenses', path: '/expenses', icon: Wrench },
+      { name: 'mainLayout.driverDebts', path: '/debts', icon: Wallet },
     ],
   },
   {
-    label: 'Insights',
+    label: 'mainLayout.insights',
     items: [
-      { name: 'History', path: '/history', icon: History },
-      { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
-      { name: 'Settings', path: '/settings', icon: Settings },
+      { name: 'mainLayout.history', path: '/history', icon: History },
+      { name: 'navigation.reports', path: '/reports', icon: ChartNoAxesCombined },
+      { name: 'mainLayout.settings', path: '/settings', icon: Settings },
     ],
   },
 ]
@@ -78,11 +80,13 @@ interface Props {
 }
 
 function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
+  const { t, i18n } = useTranslation()
+  const isArabic = i18n.resolvedLanguage === 'ar'
   const location = useLocation()
   const { setOpenMobile } = useSidebar()
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" side={isArabic ? 'right' : 'left'} dir={isArabic ? 'rtl' : 'ltr'}>
       <SidebarHeader className="p-3">
         <Link
           to="/dashboard"
@@ -92,8 +96,8 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
           <CarFront className="size-7 shrink-0" />
           <div className="group-data-[collapsible=icon]:hidden">
             <span className="block text-xl font-bold">Carrr</span>
-            <span className="block text-[10px] tracking-widest opacity-70">
-              FLEET MANAGEMENT
+            <span className="block text-[10px] tracking-widest rtl:tracking-normal opacity-70">
+              {t('mainLayout.fleetManagement')}
             </span>
           </div>
         </Link>
@@ -105,7 +109,7 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
         {navigation.map(group => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>
-              {group.label}
+              {t(group.label)}
             </SidebarGroupLabel>
 
             <SidebarGroupContent>
@@ -118,7 +122,7 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
                     <SidebarMenuItem key={item.path}>
                       <SidebarMenuButton
                         isActive={active}
-                        tooltip={item.name}
+                        tooltip={t(item.name)}
                         className="min-h-11"
                         render={
                           <Link
@@ -129,7 +133,7 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
                         }
                       >
                         <Icon />
-                        <span>{item.name}</span>
+                        <span>{t(item.name)}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )
@@ -146,20 +150,20 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
         <div className="flex items-center gap-3 overflow-hidden p-2">
           <ShieldCheck className="size-6 shrink-0" />
           <div className="group-data-[collapsible=icon]:hidden">
-            <p className="text-sm font-semibold">Owner</p>
-            <p className="text-xs opacity-70">Administrator</p>
+            <p className="text-sm font-semibold">{t('mainLayout.owner')}</p>
+            <p className="text-xs opacity-70">{t('mainLayout.administrator')}</p>
           </div>
         </div>
 
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip="Sign out"
+              tooltip={t('navigation.logout')}
               onClick={onLogout}
               className="min-h-11"
             >
               <LogOut />
-              <span>Sign out</span>
+              <span>{t('navigation.logout')}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -169,6 +173,7 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
 }
 
 function CarrrHeader({ onLogout }: Pick<Props, 'onLogout'>) {
+  const { t } = useTranslation()
   const location = useLocation()
 
   const currentPage = navigation
@@ -178,23 +183,25 @@ function CarrrHeader({ onLogout }: Pick<Props, 'onLogout'>) {
   return (
     <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b bg-background px-4 md:px-6">
       <div className="flex min-w-0 items-center gap-3">
-        <SidebarTrigger className="size-11" />
+        <SidebarTrigger className="size-11" aria-label={t('mainLayout.toggleSidebar')} />
 
         <h1 className="truncate text-base font-semibold">
-          {currentPage?.name ?? 'Carrr'}
+          {currentPage ? t(currentPage.name) : 'Carrr'}
         </h1>
       </div>
 
       <div className="flex items-center gap-2">
+        <LanguageSwitcher />
+
         {import.meta.env.DEV && (
-          <Badge variant="outline">Development</Badge>
+          <Badge variant="outline" className="hidden md:inline-flex">{t('mainLayout.development')}</Badge>
         )}
 
         <Button
           variant="ghost"
           size="icon"
           className="size-11"
-          aria-label="Sign out"
+          aria-label={t('navigation.logout')}
           onClick={onLogout}
         >
           <LogOut />

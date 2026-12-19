@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+import { useFleetText } from '../i18n/fleetText'
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -51,13 +53,13 @@ function localDateTime() {
 }
 
 function formatDate(value: string | null) {
-  if (!value) return 'Ongoing'
+  if (!value) return i18n.resolvedLanguage === 'ar' ? 'مستمر' : 'Ongoing'
 
   const date = new Date(value)
 
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString('en-GB')
+    : date.toLocaleString(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB')
 }
 
 function errorMessage(error: unknown) {
@@ -72,11 +74,11 @@ function vehicleLabel(vehicle: Vehicle) {
     vehicle.model,
     vehicle.vehicleYear,
     vehicle.licensePlate,
-  ].filter(Boolean).join(' ') || `Vehicle #${vehicle.vehicleId}`
+  ].filter(Boolean).join(' ') || `${i18n.resolvedLanguage === 'ar' ? 'سيارة رقم ' : 'Vehicle #'}${vehicle.vehicleId}`
 }
 
 const money = (value: number) =>
-  new Intl.NumberFormat('en-EG', {
+  new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     style: 'currency',
     currency: 'EGP',
     maximumFractionDigits: 2,
@@ -88,16 +90,18 @@ const selectClass =
 function AssignmentStatus({ assignment }: {
   assignment: Assignment
 }) {
+  const ft = useFleetText('assignment')
   return assignment.endDateTime === null ? (
     <Badge className="bg-green-100 text-green-700">
-      Active
+      {ft("Active")}
     </Badge>
   ) : (
-    <Badge variant="outline">Ended</Badge>
+    <Badge variant="outline">{ft("Ended")}</Badge>
   )
 }
 
 export default function AssignmentsPage() {
+  const ft = useFleetText('assignment')
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
@@ -354,7 +358,7 @@ export default function AssignmentsPage() {
           variant="outline"
           onClick={() => openDetails(assignment)}
         >
-          <Eye className="size-4" /> Details
+          <Eye className="size-4" /> {ft("Details")}
         </Button>
 
         {assignment.endDateTime === null && (
@@ -363,7 +367,7 @@ export default function AssignmentsPage() {
             variant="outline"
             onClick={() => openEnd(assignment)}
           >
-            End Assignment
+            {ft("End Assignment")}
           </Button>
         )}
       </div>
@@ -374,29 +378,29 @@ export default function AssignmentsPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Assignments</h1>
+          <h1 className="text-2xl font-bold">{ft("Assignments")}</h1>
           <p className="text-sm text-muted-foreground">
-            Manage driver and vehicle assignments.
+            {ft("Manage driver and vehicle assignments.")}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={reload} disabled={loading}>
-            <RefreshCw className="size-4" /> Refresh
+            <RefreshCw className="size-4" /> {ft("Refresh")}
           </Button>
 
           <Button
             onClick={openForm}
             disabled={loading || Boolean(error)}
           >
-            <Plus className="size-4" /> New Assignment
+            <Plus className="size-4" /> {ft("New Assignment")}
           </Button>
         </div>
       </div>
 
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{ft(error)}</AlertDescription>
         </Alert>
       )}
 
@@ -405,7 +409,7 @@ export default function AssignmentsPage() {
           <Card key={stat.label}>
             <CardHeader>
               <CardTitle className="flex items-center justify-between gap-2 text-sm">
-                {stat.label}
+                {ft(stat.label)}
                 <stat.icon className="size-4 shrink-0 text-muted-foreground" />
               </CardTitle>
             </CardHeader>
@@ -422,12 +426,12 @@ export default function AssignmentsPage() {
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
 
         <Input
-          aria-label="Search assignments"
-          placeholder="Search driver, vehicle or assignment..."
-          className="pl-9"
+          aria-label={ft("Search assignments")}
+          placeholder={ft("Search driver, vehicle or assignment...")}
+          className="ps-9"
           value={search}
           onChange={event => setSearch(event.target.value)}
         />
@@ -438,9 +442,9 @@ export default function AssignmentsPage() {
         onValueChange={value => setFilter(value as Filter)}
       >
         <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="active">Active</TabsTrigger>
-          <TabsTrigger value="ended">Ended</TabsTrigger>
+          <TabsTrigger value="all">{ft("All")}</TabsTrigger>
+          <TabsTrigger value="active">{ft("Active")}</TabsTrigger>
+          <TabsTrigger value="ended">{ft("Ended")}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -449,7 +453,7 @@ export default function AssignmentsPage() {
       ) : error ? null : visible.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No assignments found.
+            {ft("No assignments found.")}
           </CardContent>
         </Card>
       ) : (
@@ -458,12 +462,12 @@ export default function AssignmentsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Driver</TableHead>
-                  <TableHead>Vehicle</TableHead>
-                  <TableHead>Start Date</TableHead>
-                  <TableHead>End Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{ft("Driver")}</TableHead>
+                  <TableHead>{ft("Vehicle")}</TableHead>
+                  <TableHead>{ft("Start Date")}</TableHead>
+                  <TableHead>{ft("End Date")}</TableHead>
+                  <TableHead>{ft("Status")}</TableHead>
+                  <TableHead>{ft("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -503,9 +507,9 @@ export default function AssignmentsPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-3 text-sm">
-                  <p>Vehicle: {assignment.vehicleName}</p>
-                  <p>Start: {formatDate(assignment.startDateTime)}</p>
-                  <p>End: {formatDate(assignment.endDateTime)}</p>
+                  <p>{ft("Vehicle:")} {assignment.vehicleName}</p>
+                  <p>{ft("Start:")} {formatDate(assignment.startDateTime)}</p>
+                  <p>{ft("End:")} {formatDate(assignment.endDateTime)}</p>
 
                   {actions(assignment)}
                 </CardContent>
@@ -523,30 +527,29 @@ export default function AssignmentsPage() {
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>New Assignment</DialogTitle>
+            <DialogTitle>{ft("New Assignment")}</DialogTitle>
             <DialogDescription>
-              Assign an available driver to an available vehicle.
+              {ft("Assign an available driver to an available vehicle.")}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={save} className="space-y-4">
             {formError && (
               <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
+                <AlertDescription>{ft(formError)}</AlertDescription>
               </Alert>
             )}
 
             {(!availableVehicles.length || !availableDrivers.length) && (
               <Alert>
                 <AlertDescription>
-                  An available vehicle and driver are required.
-                  Archived and currently assigned resources are excluded.
+                  {ft("An available vehicle and driver are required. Archived and currently assigned resources are excluded.")}
                 </AlertDescription>
               </Alert>
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="assignment-vehicle">Vehicle</Label>
+              <Label htmlFor="assignment-vehicle">{ft("Vehicle")}</Label>
               <select
                 id="assignment-vehicle"
                 className={selectClass}
@@ -555,7 +558,7 @@ export default function AssignmentsPage() {
                 disabled={saving}
                 onChange={event => setVehicleId(event.target.value)}
               >
-                <option value="">Select vehicle</option>
+                <option value="">{ft("Select vehicle")}</option>
 
                 {availableVehicles.map(vehicle => (
                   <option key={vehicle.vehicleId} value={vehicle.vehicleId}>
@@ -566,7 +569,7 @@ export default function AssignmentsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="assignment-driver">Driver</Label>
+              <Label htmlFor="assignment-driver">{ft("Driver")}</Label>
               <select
                 id="assignment-driver"
                 className={selectClass}
@@ -575,7 +578,7 @@ export default function AssignmentsPage() {
                 disabled={saving}
                 onChange={event => setDriverId(event.target.value)}
               >
-                <option value="">Select driver</option>
+                <option value="">{ft("Select driver")}</option>
 
                 {availableDrivers.map(driver => (
                   <option key={driver.driverId} value={driver.driverId}>
@@ -586,7 +589,7 @@ export default function AssignmentsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="assignment-start">Start Date & Time</Label>
+              <Label htmlFor="assignment-start">{ft("Start Date & Time")}</Label>
               <Input
                 id="assignment-start"
                 type="datetime-local"
@@ -598,7 +601,7 @@ export default function AssignmentsPage() {
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Rental terms are managed separately in Agreements.
+              {ft("Rental terms are managed separately in Agreements.")}
             </p>
 
             <Button
@@ -610,7 +613,7 @@ export default function AssignmentsPage() {
                 !availableDrivers.length
               }
             >
-              {saving ? 'Saving...' : 'Create Assignment'}
+              {saving ? ft("Saving...") : ft("Create Assignment")}
             </Button>
           </form>
         </DialogContent>
@@ -627,10 +630,10 @@ export default function AssignmentsPage() {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  Assignment #{selected.assignmentId}
+                  {ft("Assignment #")}{selected.assignmentId}
                 </DialogTitle>
                 <DialogDescription>
-                  Driver, vehicle and rental agreement history.
+                  {ft("Driver, vehicle and rental agreement history.")}
                 </DialogDescription>
               </DialogHeader>
 
@@ -644,23 +647,23 @@ export default function AssignmentsPage() {
                   ['End Date', formatDate(selected.endDateTime)],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-lg border p-3">
-                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="text-xs text-muted-foreground">{ft(label)}</p>
                     <p className="break-words font-medium">{value}</p>
                   </div>
                 ))}
               </div>
 
-              <h3 className="font-semibold">Rental Agreement History</h3>
+              <h3 className="font-semibold">{ft("Rental Agreement History")}</h3>
 
               {historyError ? (
                 <Alert variant="destructive">
-                  <AlertDescription>{historyError}</AlertDescription>
+                  <AlertDescription>{ft(historyError)}</AlertDescription>
                 </Alert>
               ) : history === null ? (
                 <Skeleton className="h-24 w-full" />
               ) : history.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No rental agreements found.
+                  {ft("No rental agreements found.")}
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -671,18 +674,18 @@ export default function AssignmentsPage() {
                     >
                       <div className="flex flex-wrap justify-between gap-2">
                         <span className="font-medium">
-                          Agreement #{agreement.agreementId}
+                          {ft("Agreement #")}{agreement.agreementId}
                         </span>
 
                         <Badge variant="outline">
-                          {agreement.endDate ? 'Ended' : 'Active'}
+                          {agreement.endDate ? ft("Ended") : ft("Active")}
                         </Badge>
                       </div>
 
-                      <p>Daily Rent: {money(agreement.dailyRent)}</p>
-                      <p>Weekly Off: {agreement.weeklyOffDay}</p>
+                      <p>{ft("Daily Rent:")} {money(agreement.dailyRent)}</p>
+                      <p>{ft("Weekly Off:")} {ft(agreement.weeklyOffDay)}</p>
                       <p>
-                        {agreement.startDate} — {agreement.endDate ?? 'Ongoing'}
+                        {agreement.startDate} — {agreement.endDate ?? ft("Ongoing")}
                       </p>
 
                       {agreement.notes && (
@@ -697,7 +700,7 @@ export default function AssignmentsPage() {
 
               {selected.endDateTime === null && (
                 <Button variant="outline" onClick={() => openEnd(selected)}>
-                  End Assignment
+                  {ft("End Assignment")}
                 </Button>
               )}
             </>
@@ -715,10 +718,9 @@ export default function AssignmentsPage() {
           {ending && (
             <>
               <DialogHeader>
-                <DialogTitle>End Assignment?</DialogTitle>
+                <DialogTitle>{ft("End Assignment?")}</DialogTitle>
                 <DialogDescription>
-                  {ending.driverName} — {ending.vehicleName}.
-                  Historical and financial records will be preserved.
+                  {ending.driverName} — {ending.vehicleName}{ft(". Historical and financial records will be preserved.")}
                 </DialogDescription>
               </DialogHeader>
 
@@ -726,19 +728,19 @@ export default function AssignmentsPage() {
                 {hasActiveAgreement(ending.assignmentId) && (
                   <Alert variant="destructive">
                     <AlertDescription>
-                      End the active rental agreement before ending this assignment.
+                      {ft("End the active rental agreement before ending this assignment.")}
                     </AlertDescription>
                   </Alert>
                 )}
 
                 {endError && (
                   <Alert variant="destructive">
-                    <AlertDescription>{endError}</AlertDescription>
+                    <AlertDescription>{ft(endError)}</AlertDescription>
                   </Alert>
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="assignment-end">End Date & Time</Label>
+                  <Label htmlFor="assignment-end">{ft("End Date & Time")}</Label>
                   <Input
                     id="assignment-end"
                     type="datetime-local"
@@ -756,7 +758,7 @@ export default function AssignmentsPage() {
                     disabled={busy}
                     onClick={() => setEnding(null)}
                   >
-                    Cancel
+                    {ft("Cancel")}
                   </Button>
 
                   <Button
@@ -766,7 +768,7 @@ export default function AssignmentsPage() {
                       busy || hasActiveAgreement(ending.assignmentId)
                     }
                   >
-                    {busy ? 'Processing...' : 'Confirm End Assignment'}
+                    {busy ? ft("Processing...") : ft("Confirm End Assignment")}
                   </Button>
                 </div>
               </form>

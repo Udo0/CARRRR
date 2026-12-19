@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+import { useFleetText } from '../i18n/fleetText'
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -55,7 +57,7 @@ interface CollectionRow {
 }
 
 const money = (value: number) =>
-  new Intl.NumberFormat('en-EG', {
+  new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     style: 'currency',
     currency: 'EGP',
     maximumFractionDigits: 2,
@@ -94,6 +96,7 @@ function validMoney(value: number) {
 }
 
 export default function DailyRecordsPage() {
+  const ft = useFleetText()
   const [date, setDate] = useState(todayDate)
   const [today] = useState(todayDate)
 
@@ -399,10 +402,10 @@ export default function DailyRecordsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Daily Records</h1>
+          <h1 className="text-2xl font-bold">{ft("Daily Records")}</h1>
 
           <p className="text-sm text-muted-foreground">
-            Manage daily rent, collections and driver shortfalls.
+            {ft("Manage daily rent, collections and driver shortfalls.")}
           </p>
         </div>
 
@@ -412,20 +415,20 @@ export default function DailyRecordsPage() {
           disabled={loading || saving}
         >
           <RefreshCw className="size-4" />
-          Refresh
+          {ft("Refresh")}
         </Button>
       </div>
 
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{ft(error)}</AlertDescription>
         </Alert>
       )}
 
       {success && (
         <Alert>
           <AlertDescription className="text-green-600">
-            {success}
+            {ft(success)}
           </AlertDescription>
         </Alert>
       )}
@@ -435,7 +438,7 @@ export default function DailyRecordsPage() {
 
           <div className="space-y-2">
             <Label htmlFor="collection-date">
-              Collection Date
+              {ft("Collection Date")}
             </Label>
 
             <Input
@@ -451,12 +454,12 @@ export default function DailyRecordsPage() {
             variant="outline"
             onClick={() => changeDate(today)}
           >
-            Today
+            {ft("Today")}
           </Button>
 
           {!loading && !error && (
             <span className="text-sm text-muted-foreground">
-              {recorded.length} of {rows.length} recorded
+              {i18n.resolvedLanguage === 'ar' ? `تم تسجيل ${recorded.length} من ${rows.length}` : `${recorded.length} of ${rows.length} recorded`}
             </span>
           )}
 
@@ -468,7 +471,7 @@ export default function DailyRecordsPage() {
           <Card key={stat.label}>
             <CardHeader>
               <CardTitle className="flex items-center justify-between gap-2 text-sm">
-                {stat.label}
+                {ft(stat.label)}
 
                 <stat.icon className="size-4 shrink-0 text-muted-foreground" />
               </CardTitle>
@@ -488,12 +491,12 @@ export default function DailyRecordsPage() {
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
 
         <Input
-          aria-label="Search daily records"
-          placeholder="Search vehicle or driver..."
-          className="pl-9"
+          aria-label={ft("Search daily records")}
+          placeholder={ft("Search vehicle or driver...")}
+          className="ps-9"
           value={search}
           onChange={event => setSearch(event.target.value)}
         />
@@ -504,9 +507,9 @@ export default function DailyRecordsPage() {
         onValueChange={value => setFilter(value as Filter)}
       >
         <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="pending">Pending</TabsTrigger>
-          <TabsTrigger value="recorded">Recorded</TabsTrigger>
+          <TabsTrigger value="all">{ft("All")}</TabsTrigger>
+          <TabsTrigger value="pending">{ft("Pending")}</TabsTrigger>
+          <TabsTrigger value="recorded">{ft("Recorded")}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -515,7 +518,7 @@ export default function DailyRecordsPage() {
       ) : error ? null : visible.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No daily records or eligible rental agreements found.
+            {ft("No daily records or eligible rental agreements found.")}
           </CardContent>
         </Card>
       ) : (
@@ -533,17 +536,17 @@ export default function DailyRecordsPage() {
 
                   {row.record ? (
                     <Badge className="bg-green-100 text-green-700">
-                      Recorded
+                      {ft("Recorded")}
                     </Badge>
                   ) : (
                     <Badge className="bg-amber-100 text-amber-700">
-                      Pending
+                      {ft("Pending")}
                     </Badge>
                   )}
                 </CardTitle>
 
                 <p className="text-sm text-muted-foreground">
-                  {row.driverName}
+                  {row.driverName === 'Unassigned' ? ft('Unassigned') : row.driverName}
                 </p>
               </CardHeader>
 
@@ -552,15 +555,14 @@ export default function DailyRecordsPage() {
                 {row.conflict && (
                   <Alert variant="destructive">
                     <AlertDescription>
-                      Multiple rental agreements match this date.
-                      Resolve the agreement conflict first.
+                      {ft("Multiple rental agreements match this date. Resolve the agreement conflict first.")}
                     </AlertDescription>
                   </Alert>
                 )}
 
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">
-                    Contract Rent
+                    {ft("Contract Rent")}
                   </span>
 
                   <span className="font-medium">
@@ -568,7 +570,7 @@ export default function DailyRecordsPage() {
                       ? money(row.record.agreementRate)
                       : row.agreement
                         ? money(row.agreement.dailyRent)
-                        : 'Unavailable'}
+                        : ft("Unavailable")}
                   </span>
                 </div>
 
@@ -576,7 +578,7 @@ export default function DailyRecordsPage() {
                   <>
                     <div className="flex justify-between gap-2">
                       <span className="text-muted-foreground">
-                        Agreed Rent Today
+                        {ft("Agreed Rent Today")}
                       </span>
 
                       <span className="font-medium">
@@ -586,7 +588,7 @@ export default function DailyRecordsPage() {
 
                     <div className="flex justify-between gap-2">
                       <span className="text-muted-foreground">
-                        Collected
+                        {ft("Collected")}
                       </span>
 
                       <span className="font-medium text-green-600">
@@ -596,7 +598,7 @@ export default function DailyRecordsPage() {
 
                     <div className="flex justify-between gap-2">
                       <span className="text-muted-foreground">
-                        New Debt
+                        {ft("New Debt")}
                       </span>
 
                       <span className={
@@ -610,11 +612,11 @@ export default function DailyRecordsPage() {
 
                     <div className="flex flex-wrap gap-2">
                       <Badge variant="outline">
-                        {row.record.dayStatus}
+                        {ft(row.record.dayStatus)}
                       </Badge>
 
                       <Badge variant="outline">
-                        {row.record.rentResponsibility}
+                        {ft(row.record.rentResponsibility)}
                       </Badge>
                     </div>
 
@@ -628,7 +630,7 @@ export default function DailyRecordsPage() {
 
                 {!row.record && row.agreement && (
                   <p className="text-xs text-muted-foreground">
-                    Weekly Off: {row.agreement.weeklyOffDay}
+                    {ft("Weekly Off:")} {ft(row.agreement.weeklyOffDay)}
                   </p>
                 )}
 
@@ -641,12 +643,12 @@ export default function DailyRecordsPage() {
                   {row.record ? (
                     <>
                       <Pencil className="size-4" />
-                      Edit Record
+                      {ft("Edit Record")}
                     </>
                   ) : (
                     <>
                       <Plus className="size-4" />
-                      Record Collection
+                      {ft("Record Collection")}
                     </>
                   )}
                 </Button>
@@ -671,12 +673,12 @@ export default function DailyRecordsPage() {
               <DialogHeader>
                 <DialogTitle>
                   {selected.record
-                    ? 'Edit Daily Record'
-                    : 'Record Daily Collection'}
+                    ? ft("Edit Daily Record")
+                    : ft("Record Daily Collection")}
                 </DialogTitle>
 
                 <DialogDescription>
-                  {selected.vehicleName} — {selected.driverName}
+                  {selected.vehicleName} — {selected.driverName === 'Unassigned' ? ft('Unassigned') : selected.driverName}
                 </DialogDescription>
               </DialogHeader>
 
@@ -684,14 +686,14 @@ export default function DailyRecordsPage() {
 
                 {formError && (
                   <Alert variant="destructive">
-                    <AlertDescription>{formError}</AlertDescription>
+                    <AlertDescription>{ft(formError)}</AlertDescription>
                   </Alert>
                 )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">
-                      Record Date
+                      {ft("Record Date")}
                     </p>
 
                     <p className="font-medium">
@@ -701,7 +703,7 @@ export default function DailyRecordsPage() {
 
                   <div className="rounded-lg border p-3">
                     <p className="text-xs text-muted-foreground">
-                      Contract Rent
+                      {ft("Contract Rent")}
                     </p>
 
                     <p className="font-medium">
@@ -715,7 +717,7 @@ export default function DailyRecordsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="day-status">Day Status</Label>
+                  <Label htmlFor="day-status">{ft("Day Status")}</Label>
 
                   <select
                     id="day-status"
@@ -728,19 +730,19 @@ export default function DailyRecordsPage() {
                   >
                     {statuses.map(status => (
                       <option key={status} value={status}>
-                        {status}
+                        {ft(status)}
                       </option>
                     ))}
 
                     {selected.record?.dayStatus === 'Absent' && (
-                      <option value="Absent">Absent</option>
+                      <option value="Absent">{ft("Absent")}</option>
                     )}
                   </select>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="rent-responsibility">
-                    Rent Responsibility
+                    {ft("Rent Responsibility")}
                   </Label>
 
                   <select
@@ -754,14 +756,14 @@ export default function DailyRecordsPage() {
                       )
                     }
                   >
-                    <option value="Driver">Driver</option>
-                    <option value="Company">Company</option>
+                    <option value="Driver">{ft("Driver")}</option>
+                    <option value="Company">{ft("Company")}</option>
                   </select>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="rent-due">
-                    Agreed Rent Today (EGP)
+                    {ft("Agreed Rent Today (EGP)")}
                   </Label>
 
                   <Input
@@ -777,13 +779,13 @@ export default function DailyRecordsPage() {
                   />
 
                   <p className="text-xs text-muted-foreground">
-                    Changing today's rent does not change the contract.
+                    {ft("Changing today's rent does not change the contract.")}
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="amount-paid">
-                    Amount Received (EGP)
+                    {ft("Amount Received (EGP)")}
                   </Label>
 
                   <Input
@@ -802,7 +804,7 @@ export default function DailyRecordsPage() {
                 {paid > due && (
                   <Alert variant="destructive">
                     <AlertDescription>
-                      Amount received cannot exceed agreed rent.
+                      {ft("Amount received cannot exceed agreed rent.")}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -810,17 +812,17 @@ export default function DailyRecordsPage() {
                 <div className="space-y-2 rounded-lg border p-4">
 
                   <div className="flex justify-between gap-2 text-sm">
-                    <span>Rent Due</span>
+                    <span>{ft("Rent Due")}</span>
                     <span>{money(validMoney(due) ? due : 0)}</span>
                   </div>
 
                   <div className="flex justify-between gap-2 text-sm">
-                    <span>Collected</span>
+                    <span>{ft("Collected")}</span>
                     <span>{money(validMoney(paid) ? paid : 0)}</span>
                   </div>
 
                   <div className="flex justify-between gap-2 border-t pt-3 font-semibold">
-                    <span>Daily Rent Shortfall</span>
+                    <span>{ft("Daily Rent Shortfall")}</span>
 
                     <span className={
                       shortfall > 0
@@ -833,7 +835,7 @@ export default function DailyRecordsPage() {
 
                   {responsibility === 'Company' && (
                     <p className="text-xs text-muted-foreground">
-                      No driver debt will be created.
+                      {ft("No driver debt will be created.")}
                     </p>
                   )}
 
@@ -841,7 +843,7 @@ export default function DailyRecordsPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="record-notes">
-                    Notes (Optional)
+                    {ft("Notes (Optional)")}
                   </Label>
 
                   <Textarea
@@ -850,7 +852,7 @@ export default function DailyRecordsPage() {
                     maxLength={250}
                     disabled={saving}
                     onChange={event => setNotes(event.target.value)}
-                    placeholder="Add a reason or daily note..."
+                    placeholder={ft("Add a reason or daily note...")}
                   />
                 </div>
 
@@ -862,7 +864,7 @@ export default function DailyRecordsPage() {
                     disabled={saving}
                     onClick={() => setSelected(null)}
                   >
-                    Cancel
+                    {ft("Cancel")}
                   </Button>
 
                   <Button
@@ -871,10 +873,10 @@ export default function DailyRecordsPage() {
                     disabled={saving || paid > due}
                   >
                     {saving
-                      ? 'Saving...'
+                      ? ft("Saving...")
                       : selected.record
-                        ? 'Save Changes'
-                        : 'Save Daily Record'}
+                        ? ft("Save Changes")
+                        : ft("Save Daily Record")}
                   </Button>
                 </div>
 
