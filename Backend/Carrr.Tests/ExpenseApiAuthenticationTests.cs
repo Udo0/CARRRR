@@ -91,7 +91,10 @@ public sealed class ExpenseApiAuthenticationTests
         var connection = db.Database.GetDbConnection();
 
         Assert.Equal("CarrrDB_Test", connection.Database);
-        Assert.Equal("(local)", connection.DataSource);
+        Assert.Equal(
+            new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(
+                CarrrApiFactory.TestConnection).DataSource,
+            connection.DataSource);
 
         var client = _factory.CreateApiClient();
 

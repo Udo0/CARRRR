@@ -36,8 +36,9 @@ public sealed partial class ExpenseIdempotencyIntegrationTests
                     connection.Database);
 
                 Assert.Equal(
-                    "(local)",
-                    connection.DataSource);
+            new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(
+                CarrrApiFactory.TestConnection).DataSource,
+            connection.DataSource);
 
                 await VerifyDatabase(db);
             }
