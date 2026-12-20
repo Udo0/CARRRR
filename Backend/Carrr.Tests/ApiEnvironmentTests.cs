@@ -57,11 +57,15 @@ public sealed class ApiEnvironmentTests
             CarrrApiFactory.TestDatabase,
             connection.Database);
 
-        Assert.Equal("(local)", connection.DataSource);
-
         Assert.Equal(
-            CarrrApiFactory.TestConnection,
-            configuration.GetConnectionString("CarrrDB"));
+            new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(
+                CarrrApiFactory.TestConnection).DataSource,
+            connection.DataSource);
+
+        Assert.True(
+            CarrrApiFactory.TestConnection ==
+            configuration.GetConnectionString("CarrrDB"),
+            "Test database configuration was not applied.");
 
         Assert.Equal(
             CarrrApiFactory.TestIssuer,

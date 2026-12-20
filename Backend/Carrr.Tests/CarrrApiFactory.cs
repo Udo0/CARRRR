@@ -18,7 +18,9 @@ public sealed class CarrrApiFactory
 {
     public const string TestDatabase = "CarrrDB_Test";
 
-    public const string TestConnection =
+    public static readonly string TestConnection = ResolveTestConnection();
+
+    private const string LocalTestConnection =
         "Server=(local);" +
         "Database=CarrrDB_Test;" +
         "Integrated Security=True;" +
@@ -26,6 +28,27 @@ public sealed class CarrrApiFactory
         "TrustServerCertificate=True;" +
         "Connect Timeout=10;" +
         "Application Name=CarrrApiIntegrationTests;";
+
+    private static string ResolveTestConnection()
+    {
+        var configured = Environment.GetEnvironmentVariable(
+            "CARRR_TEST_SQL_CONNECTION");
+
+        if (string.IsNullOrWhiteSpace(configured))
+            return LocalTestConnection;
+
+        var connection = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(configured);
+
+        if (!string.Equals(connection.InitialCatalog, TestDatabase,
+                StringComparison.OrdinalIgnoreCase) ||
+            connection.DataSource != "127.0.0.1,1433")
+        {
+            throw new InvalidOperationException(
+                "Unsafe integration test database configuration.");
+        }
+
+        return configured;
+    }
 
     public const string TestIssuer = "Carrr.IntegrationTests";
 

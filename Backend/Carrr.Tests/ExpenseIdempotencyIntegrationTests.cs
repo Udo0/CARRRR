@@ -26,14 +26,7 @@ public sealed class ExpenseDatabaseFactAttribute : FactAttribute
 
 public sealed partial class ExpenseIdempotencyIntegrationTests
 {
-    private const string ConnectionString =
-        "Server=(local);" +
-        "Database=CarrrDB_Test;" +
-        "Integrated Security=True;" +
-        "Encrypt=True;" +
-        "TrustServerCertificate=True;" +
-        "Connect Timeout=10;" +
-        "Application Name=CarrrExpenseIntegrationTests;";
+    private static readonly string ConnectionString = CarrrApiFactory.TestConnection;
 
     private readonly string _tag =
         "CARRR_TEST_" + Guid.NewGuid().ToString("N");

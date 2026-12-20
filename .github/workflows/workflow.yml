@@ -38,7 +38,17 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore Backend/Carrr.slnx
       - run: dotnet build Backend/Carrr.slnx -c Release --no-restore
-      - run: dotnet test Backend/Carrr.slnx -c Release --no-build --logger trx
+      - name: Run backend tests
+        env:
+          ASPNETCORE_ENVIRONMENT: Testing
+          DOTNET_ENVIRONMENT: Testing
+          Jwt__Issuer: CarrrCI
+          Jwt__Audience: CarrrCI
+          ConnectionStrings__CarrrDB: "Server=(local);Database=CarrrDB_Test;Integrated Security=True;TrustServerCertificate=True"
+        run: |
+          export Jwt__Key="$(openssl rand -hex 64)"
+          echo "::add-mask::$Jwt__Key"
+          dotnet test Backend/Carrr.slnx -c Release --no-build --logger trx
 
   database-api:
     runs-on: ubuntu-24.04
@@ -90,6 +100,17 @@ jobs:
           for test in Daily_Rent_Collection_Tests Expense_Integrity_Tests Financial_Ledger_Protection_Tests Reporting_Accuracy_Tests Reporting_Release_Smoke_Tests V1_Integrity_Release_Check; do
             sql "/tmp/Database/Testing/$test.sql"
           done
+      - name: Run financial database integration tests
+        env:
+          CARRR_RUN_EXPENSE_INTEGRATION: '1'
+          ASPNETCORE_ENVIRONMENT: Testing
+          DOTNET_ENVIRONMENT: Testing
+        run: |
+          export CARRR_TEST_SQL_CONNECTION="Server=127.0.0.1,1433;Database=CarrrDB_Test;User Id=sa;Password=$SQLCMDPASSWORD;Encrypt=True;TrustServerCertificate=True"
+          echo "::add-mask::$CARRR_TEST_SQL_CONNECTION"
+          export ConnectionStrings__CarrrDB="$CARRR_TEST_SQL_CONNECTION"
+          dotnet test Backend/Carrr.Tests/Carrr.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpenseIdempotencyIntegrationTests|FullyQualifiedName~ExpenseHttpIntegrationTests|FullyQualifiedName~ExpenseApiAuthenticationTests|FullyQualifiedName~ApiEnvironmentTests'
+
       - name: Build and start API
         run: |
           dotnet build Backend/Carrr.API/Carrr.API.csproj -c Release
@@ -115,13 +136,19 @@ jobs:
           curl --fail --silent --show-error -H "Authorization: Bearer $token" http://127.0.0.1:5080/api/vehicles | python -c 'import json,sys; assert isinstance(json.load(sys.stdin),list)'
           curl --fail --silent --show-error -H "Authorization: Bearer $token" "http://127.0.0.1:5080/api/dashboard/revenue-forecast?year=2026&month=12" | python -c 'import json,sys; data=json.load(sys.stdin); assert isinstance(data,(dict,list))'
 
+      - name: Verify API authentication and cache protection
+        run: |
+          status=$(curl -sS -D api-headers.txt -o /dev/null -w '%{http_code}' http://127.0.0.1:5080/api/vehicles)
+          [[ "$status" == 401 ]]
+          grep -Eiq '^cache-control:.*no-store' api-headers.txt
+
       - name: Cleanup SQL
         if: always()
         run: docker rm -f carrr-sql || true
 
   frontend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: Frontend
@@ -137,6 +164,47 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Production browser regression
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4187
+        run: |
+          node --input-type=module <<'JS'
+          import { preview } from 'vite'
+          import { spawn } from 'node:child_process'
+
+          const server = await preview({
+            configFile: false,
+            preview: {
+              host: '127.0.0.1',
+              port: 4187,
+              strictPort: true,
+            },
+          })
+
+          try {
+            const code = await new Promise((done, reject) => {
+              const child = spawn(process.execPath, [
+                'node_modules/@playwright/test/cli.js',
+                'test',
+                '--project=Desktop Chromium',
+                '--project=iPhone WebKit',
+                '--grep-invert', 'API-01',
+                '--reporter=list',
+              ], { stdio: 'inherit' })
+
+              child.on('error', reject)
+              child.on('close', done)
+            })
+
+            if (code !== 0) throw new Error('Browser tests failed')
+          } finally {
+            await server.close()
+          }
+          JS
 
   gate:
     name: Carrr CI Gate
