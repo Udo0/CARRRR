@@ -54,6 +54,8 @@ public class ExpenseAllocationDto
 
 public class ExpenseRequest
 {
+    public Guid? RequestId { get; set; }
+
     [Range(1, int.MaxValue)]
     public int VehicleId { get; set; }
 
@@ -75,6 +77,8 @@ public class ExpenseRequest
 
 public class ExpensePaymentRequest
 {
+    public Guid? RequestId { get; set; }
+
     public DateTime PaymentDateTime { get; set; }
 
     [Required]
@@ -96,6 +100,8 @@ public class ExpensePaymentRequest
 
 public class ExpenseAllocationRequest
 {
+    public Guid? RequestId { get; set; }
+
     [Required]
     [StringLength(20)]
     public string ResponsibleParty { get; set; } = "";

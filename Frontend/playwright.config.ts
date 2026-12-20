@@ -14,6 +14,7 @@ export default defineConfig({
   ],
 
   use: {
+    serviceWorkers: 'block',
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173',
     trace: 'off',
     screenshot: 'off',
@@ -24,6 +25,7 @@ export default defineConfig({
     {
       name: 'Desktop Firefox',
       use: {
+    serviceWorkers: 'block',
         browserName: 'firefox',
         viewport: { width: 1440, height: 900 },
       },
@@ -31,6 +33,7 @@ export default defineConfig({
     {
       name: 'iPhone 11 WebKit',
       use: {
+    serviceWorkers: 'block',
         ...devices['iPhone 11'],
         browserName: 'webkit',
       },
@@ -38,6 +41,7 @@ export default defineConfig({
     {
       name: 'Desktop Chromium',
       use: {
+    serviceWorkers: 'block',
         browserName: 'chromium',
         viewport: { width: 1440, height: 900 },
       },
@@ -45,6 +49,7 @@ export default defineConfig({
     {
       name: 'Desktop WebKit',
       use: {
+    serviceWorkers: 'block',
         browserName: 'webkit',
         viewport: { width: 1440, height: 900 },
       },
@@ -52,6 +57,7 @@ export default defineConfig({
     {
       name: 'iPhone WebKit',
       use: {
+    serviceWorkers: 'block',
         browserName: 'webkit',
         viewport: { width: 390, height: 844 },
         isMobile: true,
@@ -62,6 +68,7 @@ export default defineConfig({
     {
       name: 'Tablet Chromium',
       use: {
+    serviceWorkers: 'block',
         browserName: 'chromium',
         viewport: { width: 768, height: 1024 },
         hasTouch: true,

@@ -427,8 +427,7 @@ test.beforeEach(async ({ page }) => {
   }).filter({ visible: true })
 
   const toggle = page.getByRole('button', {
-    name: 'Toggle Sidebar',
-    exact: true,
+    name: /^Toggle sidebar$/i,
   }).filter({ visible: true })
 
   await expect(toggle).toBeVisible()
@@ -957,4 +956,478 @@ test('EXP-15 maintains responsive layout', async ({ page }) => {
     expect(bounds.x + bounds.width)
       .toBeLessThanOrEqual(dimensions.viewport + 2)
   }
+})
+
+test.describe('EXP-OFFLINE-87', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+  })
+
+  for (const operation of [
+    'create',
+    'payment',
+    'allocation',
+  ] as const) {
+
+    test(
+      'Protect expense ' + operation + ' while offline',
+      async ({ page, context }) => {
+
+        const writes: string[] = []
+
+        page.on('request', request => {
+          const path = new URL(request.url()).pathname
+
+          if (
+            path.startsWith('/api/expenses') &&
+            ['POST', 'PUT', 'PATCH', 'DELETE'].includes(
+              request.method()
+            )
+          ) {
+            writes.push(request.method() + ' ' + path)
+          }
+        })
+
+        if (operation === 'create') {
+          await page.getByRole('button', {
+            name: 'New Expense',
+            exact: true,
+          }).click()
+
+          await dialog(page).locator('#expense-vehicle')
+            .selectOption('9901')
+
+          await dialog(page).locator('#expense-category')
+            .selectOption('Oil Change')
+
+          await dialog(page).getByLabel('Description')
+            .fill('Synthetic offline expense')
+        } else if (operation === 'payment') {
+          await openPayment(page)
+        } else {
+          await openAllocation(page)
+        }
+
+        const amount = operation === 'create'
+          ? dialog(page).getByLabel('Total Amount (EGP)')
+          : dialog(page).locator('#expense-transaction-amount')
+
+        const value = operation === 'create'
+          ? '1200'
+          : operation === 'payment'
+            ? '1500'
+            : '100'
+
+        await amount.fill(value)
+
+        const submit = dialog(page).locator(
+          'button[type="submit"]'
+        )
+
+        const warning = page.getByTestId(
+          'expense-offline-warning'
+        )
+
+        await expect(amount).toHaveValue(value)
+        await expect(submit).toBeEnabled()
+        await expect(warning).toHaveCount(0)
+
+        expect(writes).toHaveLength(0)
+
+        try {
+          await context.setOffline(true)
+
+          await expect(warning).toBeVisible()
+          await expect(submit).toBeDisabled()
+          await expect(amount).toHaveValue(value)
+
+          await dialog(page).locator('form').evaluate(element => {
+            const form = element as HTMLFormElement
+            form.requestSubmit()
+          })
+
+          await page.waitForTimeout(300)
+
+          expect(writes).toHaveLength(0)
+
+          await expect(dialog(page)).toBeVisible()
+          await expect(amount).toHaveValue(value)
+
+          await context.setOffline(false)
+
+          await expect(warning).toHaveCount(0)
+          await expect(submit).toBeEnabled()
+          await expect(amount).toHaveValue(value)
+
+          await page.waitForTimeout(300)
+
+          expect(writes).toHaveLength(0)
+
+          console.log('Operation:', operation)
+          console.log('Amount preserved:', value)
+          console.log('Offline writes: 0')
+          console.log('Automatic recovery writes: 0')
+
+        } finally {
+          await context.setOffline(false)
+        }
+      }
+    )
+  }
+})
+
+test('EXP-RECOVERY-87 - create', async ({ page, context }) => {
+  await page.getByRole('button', {
+    name: 'New Expense',
+    exact: true,
+  }).click()
+
+  await expect(
+    dialog(page).locator(
+      '#expense-vehicle option[value="9903"]'
+    )
+  ).toHaveCount(0)
+
+  await dialog(page).locator('#expense-vehicle')
+    .selectOption('9901')
+
+  await dialog(page).locator('#expense-category')
+    .selectOption('Oil Change')
+
+  await dialog(page).getByLabel('Total Amount (EGP)')
+    .fill('1200')
+
+  await dialog(page).getByLabel('Description')
+    .fill('Synthetic new expense')
+
+  const requests: unknown[] = []
+  const endpoint = new RegExp("^/api/expenses$")
+
+  await page.route(
+    url => endpoint.test(url.pathname),
+    async route => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+
+      requests.push(route.request().postDataJSON())
+
+      if (requests.length === 1) {
+        await route.abort('failed')
+      } else {
+        await route.fallback()
+      }
+    }
+  )
+
+  await dialog(page).getByRole('button', {
+    name: 'Create Expense',
+    exact: true,
+  }).click()
+
+  const panel = page.getByTestId('expense-recovery-panel')
+  const retry = page.getByTestId('retry-expense-operation')
+
+  await expect(panel).toBeVisible()
+  expect(requests).toHaveLength(1)
+
+  const stored = await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )
+
+  expect(stored).not.toBeNull()
+  expect(JSON.parse(stored!).request).toEqual(requests[0])
+  expect(requests[0]).toMatchObject({
+    requestId: expect.stringMatching(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    ),
+  })
+
+
+  await page.reload()
+
+  const password = page.locator('#password')
+
+  await expect(
+    password.or(panel).first()
+  ).toBeVisible()
+
+  if (await password.isVisible()) {
+    await password.fill('SyntheticTestPassword')
+    await page.locator('button[type="submit"]').click()
+
+    await page.locator('a[href="/expenses"]')
+      .filter({ visible: true }).first().click()
+  }
+
+  await expect(panel).toBeVisible()
+
+  expect(await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )).toBe(stored)
+
+  expect(requests).toHaveLength(1)
+
+  await context.setOffline(true)
+  await expect(retry).toBeDisabled()
+  expect(requests).toHaveLength(1)
+
+  await context.setOffline(false)
+  await expect(retry).toBeEnabled()
+  expect(requests).toHaveLength(1)
+
+  await retry.click()
+
+  await expect(panel).toHaveCount(0)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toEqual(requests[0])
+
+  expect(await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )).toBeNull()
+})
+
+test('EXP-RECOVERY-87 - update', async ({ page, context }) => {
+  await expenseCard(page, 'Synthetic maintenance')
+    .getByRole('button', {
+      name: 'Edit',
+      exact: true,
+    }).click()
+
+  await expect(
+    dialog(page).locator('#expense-vehicle')
+  ).toBeDisabled()
+
+  await dialog(page).getByLabel('Total Amount (EGP)')
+    .fill('3500')
+
+  const requests: unknown[] = []
+  const endpoint = new RegExp("^/api/expenses/\\d+$")
+
+  await page.route(
+    url => endpoint.test(url.pathname),
+    async route => {
+      if (route.request().method() !== 'PUT') {
+        await route.fallback()
+        return
+      }
+
+      requests.push(route.request().postDataJSON())
+
+      if (requests.length === 1) {
+        await route.abort('failed')
+      } else {
+        await route.fallback()
+      }
+    }
+  )
+
+  await dialog(page).getByRole('button', {
+    name: 'Save Changes',
+    exact: true,
+  }).click()
+
+  const panel = page.getByTestId('expense-recovery-panel')
+  const retry = page.getByTestId('retry-expense-operation')
+
+  await expect(panel).toBeVisible()
+  expect(requests).toHaveLength(1)
+
+  const stored = await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )
+
+  expect(stored).not.toBeNull()
+  expect(JSON.parse(stored!).request).toEqual(requests[0])
+  expect(requests[0]).toMatchObject({
+    requestId: expect.stringMatching(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    ),
+  })
+
+  await context.setOffline(true)
+  await expect(retry).toBeDisabled()
+  expect(requests).toHaveLength(1)
+
+  await context.setOffline(false)
+  await expect(retry).toBeEnabled()
+  expect(requests).toHaveLength(1)
+
+  await retry.click()
+
+  await expect(panel).toHaveCount(0)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toEqual(requests[0])
+
+  expect(await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )).toBeNull()
+})
+
+test('EXP-RECOVERY-87 - payment', async ({ page, context }) => {
+  await openPayment(page)
+
+  await dialog(page).locator(
+    '#expense-transaction-amount'
+  ).fill('1500')
+
+  const requests: unknown[] = []
+  const endpoint = new RegExp("^/api/expenses/\\d+/payments$")
+
+  await page.route(
+    url => endpoint.test(url.pathname),
+    async route => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+
+      requests.push(route.request().postDataJSON())
+
+      if (requests.length === 1) {
+        await route.abort('failed')
+      } else {
+        await route.fallback()
+      }
+    }
+  )
+
+  await dialog(page).getByRole('button', {
+    name: 'Save Payment',
+    exact: true,
+  }).click()
+
+  const panel = page.getByTestId('expense-recovery-panel')
+  const retry = page.getByTestId('retry-expense-operation')
+
+  await expect(panel).toBeVisible()
+  expect(requests).toHaveLength(1)
+
+  const stored = await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )
+
+  expect(stored).not.toBeNull()
+  expect(JSON.parse(stored!).request).toEqual(requests[0])
+  expect(requests[0]).toMatchObject({
+    requestId: expect.stringMatching(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    ),
+  })
+
+  await context.setOffline(true)
+  await expect(retry).toBeDisabled()
+  expect(requests).toHaveLength(1)
+
+  await context.setOffline(false)
+  await expect(retry).toBeEnabled()
+  expect(requests).toHaveLength(1)
+
+  await retry.click()
+
+  await expect(panel).toHaveCount(0)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toEqual(requests[0])
+
+  expect(await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )).toBeNull()
+})
+
+test('EXP-RECOVERY-87 - allocation', async ({ page, context }) => {
+  await openAllocation(page)
+
+  await dialog(page).locator(
+    '#expense-transaction-amount'
+  ).fill('2000')
+
+  await dialog(page).getByRole('button', {
+    name: 'Save Allocation',
+    exact: true,
+  }).click()
+
+  await expect(
+    dialog(page).getByRole('heading', {
+      name: 'Expense Details',
+      exact: true,
+    })
+  ).toBeVisible()
+
+  await dialog(page).getByRole('button', {
+    name: 'Add Allocation',
+    exact: true,
+  }).click()
+
+  await dialog(page).locator('#expense-party')
+    .selectOption('Driver')
+
+  await dialog(page).locator('#expense-driver')
+    .selectOption('9901')
+
+  await dialog(page).locator(
+    '#expense-transaction-amount'
+  ).fill('1000')
+
+  const requests: unknown[] = []
+  const endpoint = new RegExp("^/api/expenses/\\d+/allocations$")
+
+  await page.route(
+    url => endpoint.test(url.pathname),
+    async route => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+
+      requests.push(route.request().postDataJSON())
+
+      if (requests.length === 1) {
+        await route.abort('failed')
+      } else {
+        await route.fallback()
+      }
+    }
+  )
+
+  await dialog(page).getByRole('button', {
+    name: 'Save Allocation',
+    exact: true,
+  }).click()
+
+  const panel = page.getByTestId('expense-recovery-panel')
+  const retry = page.getByTestId('retry-expense-operation')
+
+  await expect(panel).toBeVisible()
+  expect(requests).toHaveLength(1)
+
+  const stored = await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )
+
+  expect(stored).not.toBeNull()
+  expect(JSON.parse(stored!).request).toEqual(requests[0])
+  expect(requests[0]).toMatchObject({
+    requestId: expect.stringMatching(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    ),
+  })
+
+  await context.setOffline(true)
+  await expect(retry).toBeDisabled()
+  expect(requests).toHaveLength(1)
+
+  await context.setOffline(false)
+  await expect(retry).toBeEnabled()
+  expect(requests).toHaveLength(1)
+
+  await retry.click()
+
+  await expect(panel).toHaveCount(0)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toEqual(requests[0])
+
+  expect(await page.evaluate(() =>
+    sessionStorage.getItem('carrr.expenses.pending.v1')
+  )).toBeNull()
 })

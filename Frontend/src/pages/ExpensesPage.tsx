@@ -1,7 +1,17 @@
+import {
+  readPendingExpense,
+  savePendingExpense,
+  clearPendingExpense,
+} from '@/lib/expense-pending'
+import type { PendingExpense } from '@/lib/expense-pending'
+import { ApiError as ExpenseApiError } from '../api/client'
+import { createFinancialRequestId } from '@/lib/financial-request-id'
 import i18n from '../i18n'
 import { useFleetText } from '../i18n/fleetText'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useNetworkStatus } from '@/hooks/use-network-status'
+import { useTranslation as useNetworkTranslation } from 'react-i18next'
 import type { FormEvent } from 'react'
 
 import {
@@ -40,7 +50,6 @@ import {
 
 import type {
   Expense,
-  ExpenseRequest,
   ExpenseParty,
 } from '../api/expenses'
 
@@ -213,6 +222,28 @@ export default function ExpensesPage() {
     useState('Cash')
 
   const [saving, setSaving] = useState(false)
+  const expenseSavingNow = useRef(false)
+
+  const [recovery, setRecovery] = useState<{
+    pending: PendingExpense | null
+    storageError: boolean
+  }>(() => {
+    try {
+      return {
+        pending: readPendingExpense(sessionStorage),
+        storageError: false,
+      }
+    } catch {
+      return { pending: null, storageError: true }
+    }
+  })
+
+  const { pending, storageError } = recovery
+  const [recoveryError, setRecoveryError] = useState('')
+
+
+  const { isOffline } = useNetworkStatus()
+  const { t: networkText } = useNetworkTranslation()
   const [formError, setFormError] = useState('')
 
   const selected =
@@ -265,6 +296,7 @@ export default function ExpensesPage() {
   }
 
   function openCreate() {
+    if (pending || storageError || expenseSavingNow.current) return
     setSelectedId(null)
     setVehicleId('')
     setExpenseDate(todayDate())
@@ -278,6 +310,7 @@ export default function ExpensesPage() {
   }
 
   function openEdit(expense: Expense) {
+    if (pending || storageError || expenseSavingNow.current) return
     setSelectedId(expense.expenseId)
     setVehicleId(String(expense.vehicleId))
     setExpenseDate(expense.expenseDate.slice(0, 10))
@@ -297,6 +330,7 @@ export default function ExpensesPage() {
   }
 
   function openPayment(expense: Expense) {
+    if (pending || storageError || expenseSavingNow.current) return
     setSelectedId(expense.expenseId)
     setParty('Company')
     setDriverId('')
@@ -310,6 +344,7 @@ export default function ExpensesPage() {
   }
 
   function openAllocation(expense: Expense) {
+    if (pending || storageError || expenseSavingNow.current) return
     setSelectedId(expense.expenseId)
     setParty('Company')
     setDriverId('')
@@ -381,17 +416,131 @@ export default function ExpensesPage() {
     (party !== 'Driver' || Number(driverId) > 0) &&
     notes.length <= 500
 
+  async function executePendingExpense(
+    operation: PendingExpense,
+    retry = false
+  ) {
+    if (
+      expenseSavingNow.current ||
+      storageError ||
+      isOffline ||
+      !navigator.onLine
+    ) return
+
+    expenseSavingNow.current = true
+    setSaving(true)
+    setFormError('')
+    setRecoveryError('')
+
+    let stored = false
+
+    try {
+      // Persist the exact request before any network write.
+      savePendingExpense(sessionStorage, operation)
+      stored = true
+
+      let result: Expense
+
+      switch (operation.kind) {
+        case 'create':
+          result = await createExpense(operation.request)
+          break
+        case 'update':
+          result = await updateExpense(
+            operation.expenseId, operation.request)
+          break
+        case 'payment':
+          result = await addExpensePayment(
+            operation.expenseId, operation.request)
+          break
+        case 'allocation':
+          result = await addExpenseAllocation(
+            operation.expenseId, operation.request)
+          break
+      }
+
+      clearPendingExpense(
+        sessionStorage,
+        operation.request.requestId
+      )
+
+      setRecovery({ pending: null, storageError: false })
+      replaceExpense(result)
+      setSelectedId(result.expenseId)
+      setMode('details')
+
+      setSuccess({
+        create: 'Expense created successfully.',
+        update: 'Expense updated successfully.',
+        payment: 'Payment recorded successfully.',
+        allocation: 'Allocation recorded successfully.',
+      }[operation.kind])
+    } catch (err: unknown) {
+      const message = errorMessage(err)
+
+      if (!stored) {
+        try {
+          const saved = readPendingExpense(sessionStorage)
+          setRecovery({
+            pending: saved,
+            storageError: saved === null,
+          })
+        } catch {
+          setRecovery({ pending: null, storageError: true })
+        }
+        setRecoveryError(message)
+        setMode(null)
+        return
+      }
+
+      const definitiveRejection =
+        !retry &&
+        err instanceof ExpenseApiError &&
+        (
+          [400, 404, 422].includes(err.status) ||
+          (
+            err.status === 409 &&
+            [
+              'Expense amount conflicts with existing payments or allocations.',
+              'Expense violates a database constraint.',
+              'Payment exceeds the remaining expense amount.',
+              'Allocation exceeds the remaining unallocated amount.',
+            ].includes(err.message)
+          )
+        )
+
+      if (definitiveRejection) {
+        try {
+          clearPendingExpense(
+            sessionStorage,
+            operation.request.requestId
+          )
+          setRecovery({ pending: null, storageError: false })
+          setFormError(message)
+          return
+        } catch {
+          // Preserve the request if cleanup cannot be confirmed.
+        }
+      }
+
+      setRecovery({ pending: operation, storageError: false })
+      setRecoveryError(message)
+      setMode(null)
+    } finally {
+      expenseSavingNow.current = false
+      setSaving(false)
+    }
+  }
+
   async function saveExpense(event: FormEvent) {
     event.preventDefault()
 
-    if (!expenseValid || saving) return
-
+    if (!expenseValid || saving || pending || storageError) return
     if (mode === 'edit' && !selected) return
+    if (isOffline || !navigator.onLine || expenseSavingNow.current) return
 
-    setSaving(true)
-    setFormError('')
-
-    const request: ExpenseRequest = {
+    const request = {
+      requestId: createFinancialRequestId(),
       vehicleId: Number(vehicleId),
       expenseDate,
       expenseCategory: category.trim(),
@@ -400,98 +549,61 @@ export default function ExpensesPage() {
       notes: notes.trim() || null,
     }
 
-    try {
-      const result =
-        mode === 'edit' && selected
-          ? await updateExpense(
-              selected.expenseId,
-              request
-            )
-          : await createExpense(request)
-
-      replaceExpense(result)
-
-      setSuccess(
-        mode === 'edit'
-          ? 'Expense updated successfully.'
-          : 'Expense created successfully.'
-      )
-
-      setSelectedId(result.expenseId)
-      setMode('details')
-    } catch (err: unknown) {
-      setFormError(errorMessage(err))
-    } finally {
-      setSaving(false)
-    }
+    await executePendingExpense(
+      mode === 'edit' && selected
+        ? {
+            version: 1, kind: 'update',
+            expenseId: selected.expenseId, request,
+          }
+        : {
+            version: 1, kind: 'create',
+            expenseId: null, request,
+          }
+    )
   }
 
   async function savePayment(event: FormEvent) {
     event.preventDefault()
 
-    if (!paymentValid || !selected || saving) return
+    if (!paymentValid || !selected || saving || pending || storageError) return
+    if (isOffline || !navigator.onLine || expenseSavingNow.current) return
 
-    setSaving(true)
-    setFormError('')
-
-    try {
-      const result = await addExpensePayment(
-        selected.expenseId,
-        {
-          paymentDateTime: localDateTime(paymentDate),
-          paidByParty: party,
-          paidByDriverId:
-            party === 'Driver'
-              ? Number(driverId)
-              : null,
-          paidByOwnerId: null,
-          amount: transactionAmount,
-          paymentMethod: paymentMethod || null,
-          notes: notes.trim() || null,
-        }
-      )
-
-      replaceExpense(result)
-      setSuccess('Payment recorded successfully.')
-      setMode('details')
-    } catch (err: unknown) {
-      setFormError(errorMessage(err))
-    } finally {
-      setSaving(false)
-    }
+    await executePendingExpense({
+      version: 1,
+      kind: 'payment',
+      expenseId: selected.expenseId,
+      request: {
+        requestId: createFinancialRequestId(),
+        paymentDateTime: localDateTime(paymentDate),
+        paidByParty: party,
+        paidByDriverId: party === 'Driver' ? Number(driverId) : null,
+        paidByOwnerId: null,
+        amount: transactionAmount,
+        paymentMethod: paymentMethod || null,
+        notes: notes.trim() || null,
+      },
+    })
   }
 
   async function saveAllocation(event: FormEvent) {
     event.preventDefault()
 
-    if (!allocationValid || !selected || saving) return
+    if (!allocationValid || !selected || saving || pending || storageError) return
+    if (isOffline || !navigator.onLine || expenseSavingNow.current) return
 
-    setSaving(true)
-    setFormError('')
-
-    try {
-      const result = await addExpenseAllocation(
-        selected.expenseId,
-        {
-          responsibleParty: party,
-          responsibleDriverId:
-            party === 'Driver'
-              ? Number(driverId)
-              : null,
-          responsibleOwnerId: null,
-          amount: transactionAmount,
-          notes: notes.trim() || null,
-        }
-      )
-
-      replaceExpense(result)
-      setSuccess('Allocation recorded successfully.')
-      setMode('details')
-    } catch (err: unknown) {
-      setFormError(errorMessage(err))
-    } finally {
-      setSaving(false)
-    }
+    await executePendingExpense({
+      version: 1,
+      kind: 'allocation',
+      expenseId: selected.expenseId,
+      request: {
+        requestId: createFinancialRequestId(),
+        responsibleParty: party,
+        responsibleDriverId: party === 'Driver' ? Number(driverId) : null,
+        responsibleOwnerId: null,
+        amount: transactionAmount,
+        notes: notes.trim() || null,
+      },
+    })
   }
 
   const periodExpenses = expenses.filter(expense =>
@@ -592,6 +704,53 @@ export default function ExpensesPage() {
 
   return (
     <section className="space-y-6">
+      {(pending || storageError) && (
+        <Card data-testid="expense-recovery-panel" className="border-amber-500/50">
+          <CardHeader>
+            <CardTitle>
+              {i18n.resolvedLanguage === 'ar'
+                ? '????? ????? ??? ?????'
+                : 'Unconfirmed financial operation'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p role="alert">
+              {i18n.resolvedLanguage === 'ar'
+                ? '???? ??????? ??????? ??? ????? ????? ?????.'
+                : 'Confirm the pending operation before starting another.'}
+            </p>
+            {storageError && (
+              <p role="alert">
+                {i18n.resolvedLanguage === 'ar'
+                  ? '???? ?????? ??? ????? ???????. ?????? ????? ??????.'
+                  : 'Pending storage unavailable. Financial writes are disabled.'}
+              </p>
+            )}
+            {recoveryError && <p>{ft(recoveryError)}</p>}
+            {pending && (
+              <>
+                <p className="font-semibold">
+                  {money(
+                    pending.kind === 'create' || pending.kind === 'update'
+                      ? pending.request.totalAmount
+                      : pending.request.amount
+                  )}
+                </p>
+                <Button
+                  data-testid="retry-expense-operation"
+                  disabled={saving || isOffline || storageError}
+                  onClick={() => void executePendingExpense(pending, true)}
+                >
+                  {i18n.resolvedLanguage === 'ar'
+                    ? '????? ?????? ??????? ????????'
+                    : 'Retry Saved Operation'}
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -995,7 +1154,17 @@ export default function ExpensesPage() {
             </DialogDescription>
           </DialogHeader>
 
-          {formError && (
+          {isOffline && (
+                  <div
+                    role="alert"
+                    data-testid="expense-offline-warning"
+                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+                  >
+                    {networkText('networkStatus.offline')}
+                  </div>
+                )}
+
+                {formError && (
             <Alert variant="destructive">
               <AlertDescription>
                 {ft(formError)}
@@ -1150,7 +1319,7 @@ export default function ExpensesPage() {
 
                 <Button
                   type="submit"
-                  disabled={!expenseValid || saving}
+                  disabled={isOffline || !expenseValid || saving}
                 >
                   {saving
                     ? ft("Saving...")
@@ -1578,7 +1747,7 @@ export default function ExpensesPage() {
                 <Button
                   type="submit"
                   disabled={
-                    saving ||
+                    isOffline || saving ||
                     (
                       mode === 'payment'
                         ? !paymentValid

@@ -246,7 +246,7 @@ test.beforeEach(async ({ page }) => {
   }).filter({ visible: true })
 
   const toggle = page.getByRole('button', {
-    name: 'Toggle Sidebar',
+    name: /^Toggle sidebar$/i,
     exact: true,
   }).filter({ visible: true })
 
@@ -610,4 +610,1020 @@ test('DR-12: responsive layout', async ({ page }) => {
       exact: true,
     })
   ).toBeVisible()
+})
+
+test.describe('QUICK-87', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('full collection advances once and resets the form', async ({ page }) => {
+    const requests: DailyRecordRequest[] = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/daily-records') {
+        requests.push(request.postDataJSON() as DailyRecordRequest)
+      }
+    })
+    const nav = page.getByTestId('mobile-navigation')
+    await nav.locator('a[href="/daily-records"]').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.locator('#quick-vehicle')).toHaveValue('9901')
+    await dialog.getByRole('button', { name: 'Full rent', exact: true }).click()
+    await expect(dialog.locator('#amount-paid')).toHaveValue('600')
+    expect(requests).toHaveLength(0)
+    await dialog.getByRole('button', { name: 'Save and next' }).click()
+    await expect(dialog.locator('#quick-vehicle')).toHaveValue('9902')
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({
+      vehicleId: 9901, amountPaid: 600, rentDue: 600, recordDate: localDate(),
+    })
+    await expect(dialog.locator('#amount-paid')).toHaveValue('')
+    await expect(dialog.locator('#quick-vehicle option')).toHaveCount(1)
+    await dialog.getByRole('button', { name: 'No payment' }).click()
+    await expect(dialog.locator('#amount-paid')).toHaveValue('0')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(requests).toHaveLength(1)
+  })
+
+  test('Arabic entry preserves values on rejected save', async ({ page }) => {
+    await page.locator('header span[lang="ar"]').click()
+    await page.getByTestId('mobile-navigation').locator('a[href="/daily-records"]').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('تحصيل سريع', { exact: true })).toBeVisible()
+    await dialog.locator('#quick-vehicle').selectOption('9902')
+    await dialog.getByRole('button', { name: 'تحصيل كامل' }).click()
+    await expect(dialog.locator('#amount-paid')).toHaveValue('800')
+    await page.route(url => url.pathname === '/api/daily-records', route =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 409, json: { message: 'Synthetic conflict' } })
+        : route.fallback()
+    )
+    await dialog.getByRole('button', { name: 'حفظ وتسجيل التالي' }).click()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(dialog.locator('#quick-vehicle')).toHaveValue('9902')
+    await expect(dialog.locator('#amount-paid')).toHaveValue('800')
+  })
+})
+
+
+test.describe('DASHBOARD-87', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  for (const language of ['en', 'ar'] as const) {
+    test('Quick actions - ' + language, async ({ page }) => {
+      const nav = page.getByTestId('mobile-navigation')
+
+      await nav.locator('a[href="/dashboard"]').click()
+
+      await expect(page).toHaveURL(/\/dashboard$/)
+
+      if (language === 'ar') {
+        await page.locator('header span[lang="ar"]').click()
+      }
+
+      const actions = page.getByTestId('dashboard-quick-actions')
+
+      await expect(actions).toBeVisible()
+
+      await expect(actions.getByRole('link')).toHaveCount(2)
+
+      await expect(actions).toHaveCSS(
+        'direction',
+        language === 'ar' ? 'rtl' : 'ltr'
+      )
+
+      const collect = actions.locator('a[href="/daily-records"]')
+
+      await expect(collect).toBeVisible()
+
+      await collect.click()
+
+      await expect(page).toHaveURL(/\/daily-records$/)
+
+      const dialog = page.getByRole('dialog')
+
+      await expect(dialog).toBeVisible()
+
+      await expect(
+        dialog.locator('#quick-vehicle')
+      ).toHaveValue('9901')
+
+      await page.keyboard.press('Escape')
+
+      await expect(dialog).toBeHidden()
+
+      await nav.locator('a[href="/dashboard"]').click()
+
+      await actions.locator('a[href="/expenses"]').click()
+
+      await expect(page).toHaveURL(/\/expenses$/)
+    })
+  }
+})
+
+
+test.describe('RESPONSIVE-87', () => {
+  const screens = [
+    { width: 320, height: 568 },
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+    { width: 430, height: 932 },
+  ]
+
+  for (const screen of screens) {
+    for (const language of ['en', 'ar'] as const) {
+
+      test(
+        'Mobile forms ' + screen.width + 'px - ' + language,
+        async ({ page }) => {
+
+          await page.setViewportSize(screen)
+
+          if (language === 'ar') {
+            await page.locator('header span[lang="ar"]').click()
+          }
+
+          await expect(page.locator('html')).toHaveAttribute(
+            'dir',
+            language === 'ar' ? 'rtl' : 'ltr'
+          )
+
+          const nav = page.getByTestId('mobile-navigation')
+
+          await expect(nav).toBeVisible()
+
+          const pageFits = await page.evaluate(() =>
+            document.documentElement.scrollWidth <=
+            window.innerWidth + 1
+          )
+
+          expect(pageFits).toBe(true)
+
+          await nav.locator('a[href="/daily-records"]').click()
+
+          const dialog = page.getByRole('dialog')
+
+          await expect(dialog).toBeVisible()
+
+          const amount = dialog.locator('#amount-paid')
+
+          await expect(amount).toBeVisible()
+
+          await expect(amount).toHaveAttribute(
+            'inputmode',
+            'decimal'
+          )
+
+          const fontSize = await amount.evaluate(element =>
+            parseFloat(getComputedStyle(element).fontSize)
+          )
+
+          expect(fontSize).toBeGreaterThanOrEqual(16)
+
+          await expect.poll(async () => {
+            return amount.evaluate(element =>
+              element.getBoundingClientRect().height + 0.001
+            )
+          }, {
+            timeout: 3000,
+            intervals: [100, 200, 300, 500],
+          }).toBeGreaterThanOrEqual(44)
+
+          await expect.poll(async () => {
+            return dialog.evaluate(element => {
+              const rect = element.getBoundingClientRect()
+
+              return (
+                rect.left >= -1 &&
+                rect.top >= -1 &&
+                rect.right <= window.innerWidth + 1 &&
+                rect.bottom <= window.innerHeight + 1
+              )
+            })
+          }).toBe(true)
+
+          const horizontalOverflow = await dialog.evaluate(
+            element => element.scrollWidth > element.clientWidth + 1
+          )
+
+          expect(horizontalOverflow).toBe(false)
+
+          await amount.fill('400')
+
+          await expect(amount).toHaveValue('400')
+
+          const saveButton = dialog.locator(
+            'button[type="submit"]'
+          ).first()
+
+          await saveButton.scrollIntoViewIfNeeded()
+
+          await expect(saveButton).toBeVisible()
+          await expect(saveButton).toBeInViewport()
+
+          await page.keyboard.press('Escape')
+
+          await expect(dialog).toBeHidden()
+
+          await expect(nav).toBeVisible()
+        }
+      )
+    }
+  }
+})
+
+
+test.describe('DIALOG-87', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+  })
+
+  for (const language of ['en', 'ar'] as const) {
+    test('Close button direction - ' + language, async ({ page }) => {
+
+      if (language === 'ar') {
+        await page.locator('header span[lang="ar"]').click()
+      }
+
+      await page.getByTestId('mobile-navigation')
+        .locator('a[href="/daily-records"]')
+        .click()
+
+      const dialog = page.getByRole('dialog')
+
+      await expect(dialog).toBeVisible()
+
+      const closeButton = dialog.getByRole('button', {
+        name: language === 'ar' ? 'إغلاق' : 'Close',
+        exact: true,
+      })
+
+      await expect(closeButton).toBeVisible()
+
+      await expect.poll(async () => {
+        const dialogBox = await dialog.boundingBox()
+        const buttonBox = await closeButton.boundingBox()
+
+        if (!dialogBox || !buttonBox) return false
+
+        const center = dialogBox.x + dialogBox.width / 2
+        const buttonCenter = buttonBox.x + buttonBox.width / 2
+
+        return language === 'ar'
+          ? buttonCenter < center
+          : buttonCenter > center
+      }).toBe(true)
+
+      await closeButton.click()
+
+      await expect(dialog).toBeHidden()
+    })
+  }
+})
+
+test.describe('SAFEAREA-87', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+  })
+
+  async function simulateInsets(
+    page: Page,
+    insets: {
+      top: number
+      bottom: number
+      left: number
+      right: number
+    }
+  ) {
+    const count = await page.evaluate(values => {
+      let changes = 0
+
+      function updateRules(rules: CSSRuleList) {
+        for (const rule of Array.from(rules)) {
+          if (rule instanceof CSSStyleRule) {
+            const original = rule.style.cssText
+
+            const updated = original.replace(
+              /env\(\s*safe-area-inset-(top|bottom|left|right)\s*(?:,[^)]*)?\)/g,
+              (_, side: keyof typeof values) => {
+                changes++
+                return values[side] + 'px'
+              }
+            )
+
+            if (updated !== original) {
+              rule.style.cssText = updated
+            }
+          }
+
+          if ('cssRules' in rule) {
+            updateRules(
+              (rule as CSSGroupingRule).cssRules
+            )
+          }
+        }
+      }
+
+      for (const sheet of Array.from(document.styleSheets)) {
+        updateRules(sheet.cssRules)
+      }
+
+      return changes
+    }, insets)
+
+    expect(count).toBeGreaterThan(0)
+
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise<void>(resolve =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve())
+        )
+      )
+    })
+  }
+
+  for (const language of ['en', 'ar'] as const) {
+
+    test('LANDSCAPE-FINAL-87 - ' + language, async ({ page }) => {
+
+      if (language === 'ar') {
+        await page.locator('header span[lang="ar"]').click()
+      }
+
+      await page.setViewportSize({
+        width: 844,
+        height: 390,
+      })
+
+      await expect(
+        page.getByTestId('mobile-navigation')
+      ).toHaveCount(0)
+
+      const sidebar = page.locator(
+        '[data-slot="sidebar-container"]'
+      )
+
+      const wrapper = page.locator(
+        '[data-slot="sidebar"][data-state]'
+      )
+
+      const trigger = page.locator(
+        'header [data-slot="sidebar-trigger"]'
+      )
+
+      await expect(sidebar).toBeVisible()
+      await expect(trigger).toBeVisible()
+
+      await simulateInsets(page, {
+        top: 0,
+        bottom: 21,
+        left: 59,
+        right: 59,
+      })
+
+      await expect(page.locator('html')).toHaveAttribute(
+        'dir',
+        language === 'ar' ? 'rtl' : 'ltr'
+      )
+
+      await expect(sidebar).toHaveAttribute(
+        'data-side',
+        language === 'ar' ? 'right' : 'left'
+      )
+
+      async function verifySidebar(
+        state: 'expanded' | 'collapsed'
+      ) {
+        await expect(wrapper).toHaveAttribute('data-state', state)
+
+        const expectedWidth =
+          state === 'expanded' ? 283 : 107
+
+        const measure = () => sidebar.evaluate(element => {
+          const box = element.getBoundingClientRect()
+          const style = getComputedStyle(element)
+
+          const gap = document.querySelector(
+            '[data-slot="sidebar-gap"]'
+          )
+
+          const inner = element.querySelector(
+            '[data-slot="sidebar-inner"]'
+          )
+
+          const footer = element.querySelector(
+            '[data-slot="sidebar-footer"]'
+          )
+
+          if (!gap || !inner || !footer) {
+            throw new Error('Sidebar structure missing')
+          }
+
+          const innerBox = inner.getBoundingClientRect()
+          const footerBox = footer.getBoundingClientRect()
+
+          return {
+            width: Math.round(box.width),
+            gapWidth: Math.round(
+              gap.getBoundingClientRect().width
+            ),
+            paddingLeft: parseFloat(style.paddingLeft),
+            paddingRight: parseFloat(style.paddingRight),
+            paddingBottom: parseFloat(style.paddingBottom),
+            innerLeft: Math.round(innerBox.left),
+            innerRight: Math.round(innerBox.right),
+            footerBottom: Math.round(footerBox.bottom),
+            sidebarOverflow:
+              element.scrollWidth > element.clientWidth + 1,
+            pageOverflow:
+              document.documentElement.scrollWidth >
+              window.innerWidth + 1,
+          }
+        })
+
+        await expect.poll(async () => {
+          const result = await measure()
+          return result.width
+        }).toBe(expectedWidth)
+
+        await expect.poll(async () => {
+          const result = await measure()
+          return result.gapWidth
+        }).toBe(expectedWidth)
+
+        await sidebar.evaluate(async element => {
+          await Promise.allSettled(
+            element.getAnimations({ subtree: true })
+              .filter(animation =>
+                animation.effect?.getComputedTiming().iterations !== Infinity
+              )
+              .map(animation => animation.finished)
+          )
+        })
+
+        const result = await measure()
+
+        console.log(
+          '\n' + language.toUpperCase() +
+          ' - ' + state.toUpperCase()
+        )
+
+        console.log(JSON.stringify(result, null, 2))
+
+        expect(result.paddingBottom).toBe(21)
+
+        if (language === 'ar') {
+          expect(result.paddingRight).toBe(59)
+          expect(result.innerRight).toBeLessThanOrEqual(786)
+        } else {
+          expect(result.paddingLeft).toBe(59)
+          expect(result.innerLeft).toBeGreaterThanOrEqual(58)
+        }
+
+        expect(result.footerBottom).toBeLessThanOrEqual(370)
+        expect(result.sidebarOverflow).toBe(false)
+        expect(result.pageOverflow).toBe(false)
+      }
+
+      await verifySidebar('expanded')
+
+      await trigger.click()
+
+      await verifySidebar('collapsed')
+
+      await trigger.click()
+
+      await verifySidebar('expanded')
+    })
+
+    test('Sidebar safe area - ' + language, async ({ page }) => {
+
+      if (language === 'ar') {
+        await page.locator('header span[lang="ar"]').click()
+      }
+
+      const nav = page.getByTestId('mobile-navigation')
+
+      await expect(nav).toBeVisible()
+
+      await nav.getByRole('button').click()
+
+      const sidebar = page.locator(
+        '[data-sidebar="sidebar"][data-mobile="true"]'
+      )
+
+      await expect(sidebar).toBeVisible()
+
+      await simulateInsets(page, {
+        top: 59,
+        bottom: 34,
+        left: 0,
+        right: 0,
+      })
+
+      await expect(sidebar).toHaveCSS('padding-top', '59px')
+      await expect(sidebar).toHaveCSS('padding-bottom', '34px')
+
+      const header = sidebar.locator(
+        '[data-slot="sidebar-header"]'
+      )
+
+      const footer = sidebar.locator(
+        '[data-slot="sidebar-footer"]'
+      )
+
+      await expect(header).toBeVisible()
+      await expect(footer).toBeVisible()
+
+      await expect.poll(async () => {
+        const headerBox = await header.boundingBox()
+        const footerBox = await footer.boundingBox()
+
+        if (!headerBox || !footerBox) return false
+
+        return (
+          headerBox.y >= 58 &&
+          footerBox.y + footerBox.height <= 811
+        )
+      }).toBe(true)
+
+      const overflow = await sidebar.evaluate(
+        element => element.scrollWidth > element.clientWidth + 1
+      )
+
+      expect(overflow).toBe(false)
+
+      await sidebar.locator('a[href="/dashboard"]').first().click()
+
+      await expect(sidebar).toBeHidden()
+    })
+
+    for (const mode of ['portrait', 'landscape'] as const) {
+
+      test(
+        'Collection dialog ' + mode + ' - ' + language,
+        async ({ page }) => {
+
+          if (language === 'ar') {
+            await page.locator('header span[lang="ar"]').click()
+          }
+
+          await page.getByTestId('mobile-navigation')
+            .locator('a[href="/daily-records"]')
+            .click()
+
+          const dialog = page.getByRole('dialog')
+
+          await expect(dialog).toBeVisible()
+
+          const landscape = mode === 'landscape'
+
+          const viewport = landscape
+            ? { width: 844, height: 390 }
+            : { width: 390, height: 844 }
+
+          const insets = landscape
+            ? { top: 0, bottom: 21, left: 59, right: 59 }
+            : { top: 59, bottom: 34, left: 0, right: 0 }
+
+          await page.setViewportSize(viewport)
+
+          await expect(dialog).toBeVisible()
+
+          await simulateInsets(page, insets)
+
+          await expect.poll(async () => {
+            const box = await dialog.boundingBox()
+
+            if (!box) return false
+
+            return (
+              box.x >= insets.left - 1 &&
+              box.y >= insets.top - 1 &&
+              box.x + box.width <=
+                viewport.width - insets.right + 1 &&
+              box.y + box.height <=
+                viewport.height - insets.bottom + 1
+            )
+          }).toBe(true)
+
+          const overflow = await dialog.evaluate(
+            element => element.scrollWidth > element.clientWidth + 1
+          )
+
+          expect(overflow).toBe(false)
+
+          const closeButton = dialog.getByRole('button', {
+            name: language === 'ar'
+              ? '\u0625\u063a\u0644\u0627\u0642'
+              : 'Close',
+            exact: true,
+          })
+
+          await expect(closeButton).toBeVisible()
+          await closeButton.click()
+
+          await expect(dialog).toBeHidden()
+        }
+      )
+    }
+  }
+})
+
+test.describe('FINANCIAL-OFFLINE-87', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+  })
+
+  for (const language of ['en', 'ar'] as const) {
+
+    test(
+      'Protect collection while offline - ' + language,
+      async ({ page, context }) => {
+
+        if (language === 'ar') {
+          await page.locator('header span[lang="ar"]').click()
+        }
+
+        const requests: DailyRecordRequest[] = []
+
+        page.on('request', request => {
+          if (
+            request.method() === 'POST' &&
+            new URL(request.url()).pathname === '/api/daily-records'
+          ) {
+            requests.push(
+              request.postDataJSON() as DailyRecordRequest
+            )
+          }
+        })
+
+        await page.getByTestId('mobile-navigation')
+          .locator('a[href="/daily-records"]')
+          .click()
+
+        const dialog = page.getByRole('dialog')
+        const amount = dialog.locator('#amount-paid')
+        const vehicle = dialog.locator('#quick-vehicle')
+
+        const save = dialog.locator(
+          'button[type="submit"]:not([data-next])'
+        )
+
+        const next = dialog.locator(
+          'button[data-next="true"]'
+        )
+
+        const warning = page.getByTestId(
+          'daily-offline-warning'
+        )
+
+        await expect(dialog).toBeVisible()
+        await expect(vehicle).toHaveValue('9901')
+
+        await amount.fill('400')
+
+        await expect(amount).toHaveValue('400')
+        await expect(save).toBeEnabled()
+        await expect(next).toBeEnabled()
+        await expect(warning).toHaveCount(0)
+
+        expect(requests).toHaveLength(0)
+
+        try {
+          await context.setOffline(true)
+
+          await expect.poll(
+            () => page.evaluate(() => navigator.onLine)
+          ).toBe(false)
+
+          await expect(warning).toBeVisible()
+          await expect(save).toBeDisabled()
+          await expect(next).toBeDisabled()
+
+          await expect(amount).toHaveValue('400')
+          await expect(vehicle).toHaveValue('9901')
+
+          await dialog.locator('form').evaluate(element => {
+            const form = element as HTMLFormElement
+            form.requestSubmit()
+          })
+
+          await page.waitForTimeout(400)
+
+          expect(requests).toHaveLength(0)
+
+          await expect(dialog).toBeVisible()
+          await expect(amount).toHaveValue('400')
+          await expect(vehicle).toHaveValue('9901')
+
+          console.log('Offline submission blocked.')
+          console.log('Amount preserved: 400')
+          console.log('Financial requests: 0')
+
+          await context.setOffline(false)
+
+          await expect.poll(
+            () => page.evaluate(() => navigator.onLine)
+          ).toBe(true)
+
+          await expect(warning).toHaveCount(0)
+          await expect(save).toBeEnabled()
+          await expect(next).toBeEnabled()
+
+          await expect(amount).toHaveValue('400')
+          await expect(vehicle).toHaveValue('9901')
+
+          await page.waitForTimeout(500)
+
+          expect(requests).toHaveLength(0)
+
+          console.log('No automatic submission after recovery.')
+
+          await next.click()
+
+          await expect(vehicle).toHaveValue('9902')
+
+          expect(requests).toHaveLength(1)
+
+          expect(requests[0]).toMatchObject({
+            vehicleId: 9901,
+            rentDue: 600,
+            amountPaid: 400,
+            recordDate: localDate(),
+          })
+
+          await expect(amount).toHaveValue('')
+
+          console.log('Manual save completed once.')
+          console.log('Financial requests: 1')
+
+        } finally {
+          await context.setOffline(false)
+        }
+      }
+    )
+  }
+})
+
+test.describe('RECOVERY-87', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+  })
+
+  const scenarios = [
+    'matched',
+    'not-found',
+    'conflict',
+    'unavailable',
+  ] as const
+
+  for (const language of ['en', 'ar'] as const) {
+    for (const scenario of scenarios) {
+
+      test(
+        'Interrupted collection - ' + scenario + ' - ' + language,
+        async ({ page }) => {
+
+          if (language === 'ar') {
+            await page.locator('header span[lang="ar"]').click()
+          }
+
+          await page.getByTestId('mobile-navigation')
+            .locator('a[href="/daily-records"]')
+            .click()
+
+          const dialog = page.getByRole('dialog')
+
+          const amount = dialog.locator('#amount-paid')
+          const vehicle = dialog.locator('#quick-vehicle')
+
+          const save = dialog.locator(
+            'button[type="submit"]:not([data-next])'
+          )
+
+          const next = dialog.locator(
+            'button[data-next="true"]'
+          )
+
+          const panel = page.getByTestId(
+            'daily-verification-panel'
+          )
+
+          const verify = page.getByTestId(
+            'verify-daily-record'
+          )
+
+          const review = page.getByTestId(
+            'review-daily-records'
+          )
+
+          await expect(dialog).toBeVisible()
+          await expect(vehicle).toHaveValue('9901')
+
+          await amount.fill('400')
+
+          await expect(amount).toHaveValue('400')
+          await expect(next).toBeEnabled()
+
+          const writes: DailyRecordRequest[] = []
+          const verificationUrls: string[] = []
+          const unexpectedWrites: string[] = []
+
+          await page.route(
+            url => url.pathname === '/api/daily-records',
+            async route => {
+
+              const request = route.request()
+              const method = request.method()
+
+              if (method === 'POST') {
+                writes.push(
+                  request.postDataJSON() as DailyRecordRequest
+                )
+
+                await route.abort('connectionreset')
+                return
+              }
+
+              if (method !== 'GET') {
+                unexpectedWrites.push(method)
+                await route.abort()
+                return
+              }
+
+              const url = new URL(request.url())
+
+              if (
+                !url.searchParams.has('vehicleId') ||
+                writes.length === 0
+              ) {
+                await route.fallback()
+                return
+              }
+
+              verificationUrls.push(request.url())
+
+              if (scenario === 'unavailable') {
+                await route.fulfill({
+                  status: 503,
+                  json: {
+                    message: 'Synthetic service unavailable',
+                  },
+                })
+                return
+              }
+
+              if (scenario === 'not-found') {
+                await route.fulfill({
+                  status: 200,
+                  json: [],
+                })
+                return
+              }
+
+              const submitted = writes[0]
+
+              if (!submitted) {
+                await route.abort()
+                return
+              }
+
+              const paid = scenario === 'conflict'
+                ? 500
+                : submitted.amountPaid
+
+              await route.fulfill({
+                status: 200,
+                json: [{
+                  ...submitted,
+                  dailyRecordId: 8801,
+                  agreementId: 7701,
+                  driverId: 6601,
+                  vehicleName: 'Synthetic Vehicle',
+                  driverName: 'Synthetic Driver',
+                  agreementRate: 600,
+                  amountPaid: paid,
+                  rentShortfall: 600 - paid,
+                  createdAt: new Date().toISOString(),
+                }],
+              })
+            }
+          )
+
+          await next.click()
+
+          await expect(panel).toBeVisible()
+
+          await expect(panel).toHaveAttribute(
+            'data-status',
+            'uncertain'
+          )
+
+          expect(writes).toHaveLength(1)
+
+          expect(writes[0]).toMatchObject({
+            vehicleId: 9901,
+            rentDue: 600,
+            amountPaid: 400,
+            recordDate: localDate(),
+          })
+
+          await expect(vehicle).toHaveValue('9901')
+          await expect(amount).toHaveValue('400')
+
+          await expect(amount).toBeDisabled()
+          await expect(vehicle).toBeDisabled()
+          await expect(save).toBeDisabled()
+          await expect(next).toBeDisabled()
+
+          await expect(verify).toBeVisible()
+          await expect(verify).toBeEnabled()
+
+          expect(verificationUrls).toHaveLength(0)
+
+          console.log('Interrupted save detected.')
+          console.log('Original payment preserved.')
+          console.log('Duplicate submission blocked.')
+
+          await dialog.locator('form').evaluate(element => {
+            const form = element as HTMLFormElement
+            form.requestSubmit()
+          })
+
+          await page.waitForTimeout(250)
+
+          expect(writes).toHaveLength(1)
+
+          await verify.click()
+
+          await expect(panel).toHaveAttribute(
+            'data-status',
+            scenario,
+            { timeout: 10000 }
+          )
+
+          expect(verificationUrls).toHaveLength(1)
+
+          const verificationUrl = new URL(
+            verificationUrls[0]!
+          )
+
+          expect(
+            verificationUrl.searchParams.get('vehicleId')
+          ).toBe('9901')
+
+          expect(
+            verificationUrl.searchParams.get('from')
+          ).toBe(localDate())
+
+          expect(
+            verificationUrl.searchParams.get('to')
+          ).toBe(localDate())
+
+          expect(writes).toHaveLength(1)
+          expect(unexpectedWrites).toHaveLength(0)
+
+          await expect(review).toBeVisible()
+
+          if (scenario === 'matched') {
+            await expect(panel).toHaveAttribute(
+              'role',
+              'status'
+            )
+
+            await expect(verify).toHaveCount(0)
+          } else {
+            await expect(panel).toHaveAttribute(
+              'role',
+              'alert'
+            )
+
+            await expect(verify).toBeVisible()
+            await expect(amount).toHaveValue('400')
+            await expect(save).toBeDisabled()
+            await expect(next).toBeDisabled()
+
+            await verify.click()
+
+            await expect.poll(
+              () => verificationUrls.length
+            ).toBe(2)
+
+            await expect(panel).toHaveAttribute(
+              'data-status',
+              scenario
+            )
+
+            expect(writes).toHaveLength(1)
+          }
+
+          console.log('Scenario:', scenario)
+          console.log('Financial POST requests:', writes.length)
+          console.log('Verification GET requests:', verificationUrls.length)
+          console.log('RECOVERY TEST PASSED')
+        }
+      )
+    }
+  }
 })

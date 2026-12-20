@@ -247,6 +247,178 @@ public sealed class ExpenseRepository : IExpenseRepository
         }
     }
 
+    // =========================
+    // EXPENSE REQUEST IDEMPOTENCY
+    // =========================
+
+    private async Task<ExpenseDto?> ExecuteExpenseOperationAsync(
+        Guid? requestId,
+        string operationType,
+        byte[] requestHash,
+        Func<CancellationToken, Task<ExpenseDto?>> operation,
+        CancellationToken cancellationToken)
+    {
+        if (!requestId.HasValue || requestId.Value == Guid.Empty)
+        {
+            throw new ExpenseException(
+                400,
+                "A non-empty expense request ID is required.");
+        }
+
+        var key = requestId.Value;
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        // Serialize requests for the same key, including absent keys.
+        var existing = await _context.ExpenseRequests
+            .FromSqlInterpolated(
+                $@"SELECT *
+                   FROM [dbo].[ExpenseRequests]
+                   WITH (UPDLOCK, HOLDLOCK)
+                   WHERE [RequestID] = {key}")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (existing is not null)
+        {
+            if (!string.Equals(
+                    existing.OperationType,
+                    operationType,
+                    StringComparison.Ordinal) ||
+                !System.Security.Cryptography.CryptographicOperations
+                    .FixedTimeEquals(
+                        existing.RequestHash,
+                        requestHash))
+            {
+                throw new ExpenseException(
+                    409,
+                    "Request ID was already used for a different expense operation.");
+            }
+
+            var previouslySaved = await GetByIdAsync(
+                existing.ExpenseId,
+                cancellationToken);
+
+            if (previouslySaved is null)
+            {
+                throw new ExpenseException(
+                    409,
+                    "The expense associated with this request is unavailable.");
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return previouslySaved;
+        }
+
+        var result = await operation(cancellationToken);
+
+        if (result is null)
+        {
+            // Disposing the uncommitted transaction rolls it back.
+            return null;
+        }
+
+        var requestLog = new ExpenseRequestLog
+        {
+            RequestId = key,
+            OperationType = operationType,
+            ExpenseId = result.ExpenseId,
+            RequestHash = requestHash
+        };
+
+        _context.ExpenseRequests.Add(requestLog);
+
+        try
+        {
+            await SaveAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is SqlException sql &&
+                  sql.Number is 2601 or 2627)
+        {
+            throw new ExpenseException(
+                409,
+                "The expense request was already processed. Verify the operation.");
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return result;
+    }
+
+    // =========================
+    // PROTECTED EXPENSE OPERATIONS
+    // =========================
+
+    public async Task<ExpenseDto> CreateAsync(
+        ExpenseRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteExpenseOperationAsync(
+            request.RequestId,
+            ExpenseRequestFingerprint.Create,
+            ExpenseRequestFingerprint.ForExpense(null, request),
+            async ct => await CreateCoreAsync(request, ct),
+            cancellationToken);
+
+        return result ?? throw new ExpenseException(
+            500,
+            "Expense creation could not be confirmed.");
+    }
+
+    public Task<ExpenseDto?> UpdateAsync(
+        int id,
+        ExpenseRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return ExecuteExpenseOperationAsync(
+            request.RequestId,
+            ExpenseRequestFingerprint.Update,
+            ExpenseRequestFingerprint.ForExpense(id, request),
+            ct => UpdateCoreAsync(id, request, ct),
+            cancellationToken);
+    }
+
+    public Task<ExpenseDto?> AddPaymentAsync(
+        int expenseId,
+        ExpensePaymentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return ExecuteExpenseOperationAsync(
+            request.RequestId,
+            ExpenseRequestFingerprint.Payment,
+            ExpenseRequestFingerprint.ForPayment(
+                expenseId,
+                request),
+            ct => AddPaymentCoreAsync(
+                expenseId,
+                request,
+                ct),
+            cancellationToken);
+    }
+
+    public Task<ExpenseDto?> AddAllocationAsync(
+        int expenseId,
+        ExpenseAllocationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return ExecuteExpenseOperationAsync(
+            request.RequestId,
+            ExpenseRequestFingerprint.Allocation,
+            ExpenseRequestFingerprint.ForAllocation(
+                expenseId,
+                request),
+            ct => AddAllocationCoreAsync(
+                expenseId,
+                request,
+                ct),
+            cancellationToken);
+    }
+
     private async Task SaveAsync(CancellationToken ct)
     {
         try
@@ -273,7 +445,7 @@ public sealed class ExpenseRepository : IExpenseRepository
     // CREATE EXPENSE
     // =========================
 
-    public async Task<ExpenseDto> CreateAsync(
+    private async Task<ExpenseDto> CreateCoreAsync(
         ExpenseRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -304,7 +476,7 @@ public sealed class ExpenseRepository : IExpenseRepository
     // UPDATE EXPENSE
     // =========================
 
-    public async Task<ExpenseDto?> UpdateAsync(
+    private async Task<ExpenseDto?> UpdateCoreAsync(
         int id,
         ExpenseRequest request,
         CancellationToken cancellationToken = default)
@@ -365,7 +537,7 @@ public sealed class ExpenseRepository : IExpenseRepository
     // ADD PAYMENT
     // =========================
 
-    public async Task<ExpenseDto?> AddPaymentAsync(
+    private async Task<ExpenseDto?> AddPaymentCoreAsync(
         int expenseId,
         ExpensePaymentRequest request,
         CancellationToken cancellationToken = default)
@@ -441,7 +613,7 @@ public sealed class ExpenseRepository : IExpenseRepository
     // ADD ALLOCATION
     // =========================
 
-    public async Task<ExpenseDto?> AddAllocationAsync(
+    private async Task<ExpenseDto?> AddAllocationCoreAsync(
         int expenseId,
         ExpenseAllocationRequest request,
         CancellationToken cancellationToken = default)

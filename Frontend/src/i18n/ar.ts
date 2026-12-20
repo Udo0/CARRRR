@@ -26,6 +26,26 @@ export const ar: typeof en = {
     retry: 'إعادة المحاولة',
   },
 
+  dailyVerification: {
+    uncertainTitle: 'نتيجة الحفظ غير مؤكدة',
+    uncertainMessage: 'تعذر تأكيد عملية الحفظ. تحقق من السجل قبل إعادة المحاولة.',
+    verify: 'التحقق من السجل',
+    checking: 'جارٍ التحقق من السجل...',
+    matched: 'تم العثور على سجل يومي مطابق للبيانات.',
+    notFound: 'لم يتم العثور على السجل حتى الآن. تحقق مرة أخرى قبل تسجيل دفعة جديدة.',
+    conflict: 'يوجد سجل ببيانات مختلفة. راجع السجل قبل إجراء أي تعديل.',
+    unavailable: 'تعذر التحقق من السجل. تحقق من اتصالك وأعد التحقق.',
+    review: 'مراجعة السجلات اليومية',
+    closeWarning: 'إغلاق النموذج سيؤدي إلى فقدان المدخلات غير المحفوظة. راجع السجلات اليومية قبل تسجيل هذه الدفعة مرة أخرى.',
+    confirmed: 'تم التحقق من السجل',
+    pending: 'بانتظار التحقق',
+  },
+
+  networkStatus: {
+    offline: 'لا يوجد اتصال بالشبكة. تحقق من اتصالك قبل الحفظ.',
+    restored: 'عاد الاتصال بالشبكة.',
+  },
+
   mainLayout: {
     overview: 'نظرة عامة',
     fleetManagement: 'إدارة الأسطول',
@@ -41,6 +61,9 @@ export const ar: typeof en = {
   },
 
   dashboardPage: {
+    collectToday: 'تحصيل اليوم',
+    manageExpenses: 'المصروفات',
+    quickActions: 'إجراءات سريعة',
     monthlyOverview: "نظرة عامة شهرية",
     fleetOverview: "نظرة عامة على الأسطول",
     description: "تابع أداء أسطول سياراتك ومؤشراتك المالية.",
@@ -89,6 +112,10 @@ export const ar: typeof en = {
   },
 
   navigation: {
+    mobileNav: 'التنقل الرئيسي',
+    home: 'الرئيسية',
+    dailyEntry: 'تسجيل يومي',
+    more: 'المزيد',
     dashboard: 'لوحة التحكم',
     vehicles: 'السيارات',
     drivers: 'السائقون',

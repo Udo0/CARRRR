@@ -24,6 +24,26 @@ export const en = {
     retry: 'Try again',
   },
 
+  dailyVerification: {
+    uncertainTitle: 'Save result uncertain',
+    uncertainMessage: 'The save could not be confirmed. Check the record before trying again.',
+    verify: 'Check record',
+    checking: 'Checking record...',
+    matched: 'A matching daily record was found.',
+    notFound: 'No record was found yet. Check again before submitting another payment.',
+    conflict: 'A record with different information already exists. Review it before making changes.',
+    unavailable: 'Unable to verify the record. Check your connection and try verification again.',
+    review: 'Review daily records',
+    closeWarning: 'Closing this form will discard unsaved input. Check the daily records before entering this payment again.',
+    confirmed: 'Record verified',
+    pending: 'Awaiting verification',
+  },
+
+  networkStatus: {
+    offline: 'No network connection. Check your connection before saving.',
+    restored: 'Network connection restored.',
+  },
+
   mainLayout: {
     overview: 'Overview',
     fleetManagement: 'Fleet Management',
@@ -39,6 +59,9 @@ export const en = {
   },
 
   dashboardPage: {
+    collectToday: 'Collect today',
+    manageExpenses: 'Expenses',
+    quickActions: 'Quick actions',
     monthlyOverview: "Monthly overview",
     fleetOverview: "Fleet Overview",
     description: "Monitor your fleet and financial performance.",
@@ -87,6 +110,10 @@ export const en = {
   },
 
   navigation: {
+    mobileNav: 'Main navigation',
+    home: 'Home',
+    dailyEntry: 'Daily entry',
+    more: 'More',
     dashboard: 'Dashboard',
     vehicles: 'Vehicles',
     drivers: 'Drivers',

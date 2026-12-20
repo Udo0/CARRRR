@@ -73,6 +73,7 @@ export interface Expense {
 }
 
 export interface ExpenseRequest {
+  requestId?: string
   vehicleId: number
   expenseDate: string
   expenseCategory: string
@@ -82,6 +83,7 @@ export interface ExpenseRequest {
 }
 
 export interface ExpensePaymentRequest {
+  requestId?: string
   paymentDateTime: string
   paidByParty: ExpenseParty
   paidByDriverId: number | null
@@ -92,6 +94,7 @@ export interface ExpensePaymentRequest {
 }
 
 export interface ExpenseAllocationRequest {
+  requestId?: string
   responsibleParty: ExpenseParty
   responsibleDriverId: number | null
   responsibleOwnerId: null

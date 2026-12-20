@@ -1,6 +1,15 @@
 import { useTranslation } from 'react-i18next'
 
 const arabic: Record<string, string> = {
+  "Quick collection": "تحصيل سريع",
+  "Full rent": "تحصيل كامل",
+  "No payment": "بدون تحصيل",
+  "Save and next": "حفظ وتسجيل التالي",
+  "No eligible vehicles left today.": "لا توجد سيارات أخرى متاحة للتسجيل اليوم.",
+  "Review conflicting agreements before recording.": "راجع العقود المتداخلة قبل التسجيل.",
+  "Day, rent and notes": "اليوم والإيجار والملاحظات",
+  "Discard the current entry and switch vehicles?": "تجاهل البيانات الحالية واختيار سيارة أخرى؟",
+  "The date changed. Reopen quick collection.": "تغيّر التاريخ. افتح التحصيل السريع من جديد.",
   "Fleet Management": "إدارة الأسطول",
   "Vehicles": "السيارات",
   "Manage vehicle information and license records.": "إدارة بيانات السيارات ورخصها.",

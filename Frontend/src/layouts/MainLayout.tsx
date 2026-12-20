@@ -35,9 +35,11 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useSidebar } from '@/hooks/use-sidebar'
+import MobileNavigation from '@/components/MobileNavigation'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 
 const navigation = [
@@ -181,7 +183,7 @@ function CarrrHeader({ onLogout }: Pick<Props, 'onLogout'>) {
     .find(item => item.path === location.pathname)
 
   return (
-    <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b bg-background px-4 md:px-6">
+    <header className="sticky top-0 z-20 flex min-h-[calc(4rem+env(safe-area-inset-top,0px))] items-center justify-between gap-3 border-b bg-background pt-[env(safe-area-inset-top,0px)] pl-[calc(1rem+env(safe-area-inset-left,0px))] pr-[calc(1rem+env(safe-area-inset-right,0px))] md:pl-[calc(1.5rem+env(safe-area-inset-left,0px))] md:pr-[calc(1.5rem+env(safe-area-inset-right,0px))]">
       <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger className="size-11" aria-label={t('mainLayout.toggleSidebar')} />
 
@@ -216,16 +218,19 @@ export default function MainLayout({
   onLogout,
 }: Props) {
   return (
-    <SidebarProvider>
-      <CarrrSidebar onLogout={onLogout} />
+    <TooltipProvider>
+      <SidebarProvider>
+        <CarrrSidebar onLogout={onLogout} />
 
-      <SidebarInset className="min-w-0">
-        <CarrrHeader onLogout={onLogout} />
+        <SidebarInset className="min-w-0 max-md:pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
+          <CarrrHeader onLogout={onLogout} />
 
-        <div className="min-w-0 flex-1 p-4 md:p-6">
-          {children}
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+          <div className="min-w-0 flex-1 py-4 pl-[calc(1rem+env(safe-area-inset-left,0px))] pr-[calc(1rem+env(safe-area-inset-right,0px))] md:pt-6 md:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] md:pl-[calc(1.5rem+env(safe-area-inset-left,0px))] md:pr-[calc(1.5rem+env(safe-area-inset-right,0px))]">
+            {children}
+          </div>
+        </SidebarInset>
+        <MobileNavigation />
+      </SidebarProvider>
+    </TooltipProvider>
   )
 }
