@@ -63,6 +63,8 @@ BEGIN
         LicenseExpiryDate DATE NOT NULL,
         OwnershipType VARCHAR(20) NOT NULL,
         OwnerID INT NULL,
+        IsArchived BIT NOT NULL CONSTRAINT DF_Vehicles_IsArchived DEFAULT (0),
+        ArchivedAt DATETIME2 NULL,
 
         CONSTRAINT UQ_Vehicles_ChassisNumber UNIQUE (ChassisNumber),
         CONSTRAINT UQ_Vehicles_EngineNumber UNIQUE (EngineNumber),
@@ -116,7 +118,9 @@ BEGIN
         Address NVARCHAR(250) NULL,
         EmergencyContact VARCHAR(20) NULL,
         LicenseNumber VARCHAR(50) NOT NULL,
-        LicenseExpiryDate DATE NULL
+        LicenseExpiryDate DATE NULL,
+        IsArchived BIT NOT NULL CONSTRAINT DF_Drivers_IsArchived DEFAULT (0),
+        ArchivedAt DATETIME2 NULL
     );
 END;
 GO
@@ -1340,4 +1344,841 @@ GO
 -- Master data writes remain administrator-only until API workflows are designed.
 
 PRINT 'Carrr V1 setup through migration 009 completed.';
+GO
+
+-- Migration 010: Revenue forecasting.
+GO
+CREATE OR ALTER FUNCTION dbo.fn_VehicleRevenueForecast
+(
+    @MonthStart date,
+    @AsOfDate date
+)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH MonthBounds AS
+    (
+        SELECT
+            DATEFROMPARTS(
+                YEAR(@MonthStart),
+                MONTH(@MonthStart),
+                1
+            ) AS MonthStart,
+
+            EOMONTH(@MonthStart) AS MonthEnd
+    ),
+    CalendarBounds AS
+    (
+        SELECT *,
+            DATEADD(day,
+                -((DATEDIFF(day, '19000106',
+                    MonthStart) % 7 + 7) % 7),
+                MonthStart
+            ) AS CalendarStart,
+
+            DATEADD(day,
+                6 - ((DATEDIFF(day, '19000106',
+                    MonthEnd) % 7 + 7) % 7),
+                MonthEnd
+            ) AS CalendarEnd
+
+        FROM MonthBounds
+    ),
+    Calendar AS
+    (
+        SELECT
+            a.VehicleID,
+            a.DriverID,
+            a.AgreementID,
+            a.RecordDate,
+            a.WeekStart,
+            a.ScheduledWorkingDay,
+            g.DailyRent,
+            r.DailyRecordID,
+            r.DayStatus,
+            r.RentDue,
+            r.AmountPaid,
+            r.RentResponsibility,
+            b.MonthStart,
+            b.MonthEnd
+
+        FROM CalendarBounds b
+
+        CROSS APPLY dbo.fn_DriverAttendance(
+            b.CalendarStart,
+            b.CalendarEnd
+        ) a
+
+        INNER JOIN dbo.RentalAgreements g
+            ON g.AgreementID = a.AgreementID
+
+        LEFT JOIN dbo.VehicleDailyRecords r
+            ON r.VehicleID = a.VehicleID
+            AND r.AgreementID = a.AgreementID
+            AND r.RecordDate = a.RecordDate
+    ),
+    WeeklyRules AS
+    (
+        SELECT *,
+            SUM(
+                CASE WHEN ScheduledWorkingDay IS NULL
+                     THEN 1 ELSE 0 END
+            ) OVER (
+                PARTITION BY VehicleID, DriverID, WeekStart
+            ) AS FlexibleDays,
+
+            SUM(
+                CASE WHEN DayStatus = 'Off Day'
+                       OR ScheduledWorkingDay = 0
+                     THEN 1 ELSE 0 END
+            ) OVER (
+                PARTITION BY VehicleID, DriverID, WeekStart
+            ) AS ExistingOffDays,
+
+            MAX(
+                CASE WHEN ScheduledWorkingDay IS NULL
+                          AND DailyRecordID IS NULL
+                     THEN RecordDate END
+            ) OVER (
+                PARTITION BY VehicleID, DriverID, WeekStart
+            ) AS ProposedOffDate
+
+        FROM Calendar
+    ),
+    Forecast AS
+    (
+        SELECT *,
+            CASE
+                WHEN DailyRecordID IS NOT NULL THEN
+                    CASE
+                        WHEN RentResponsibility = 'Company'
+                            THEN AmountPaid
+                        ELSE RentDue
+                    END
+
+                WHEN ScheduledWorkingDay = 0 THEN 0
+
+                WHEN ScheduledWorkingDay IS NULL
+                     AND FlexibleDays >= 7
+                     AND ExistingOffDays = 0
+                     AND RecordDate = ProposedOffDate
+                    THEN 0
+
+                ELSE DailyRent
+            END AS ExpectedRevenue
+
+        FROM WeeklyRules
+        WHERE RecordDate BETWEEN MonthStart AND MonthEnd
+    )
+    SELECT
+        v.VehicleID,
+        CONCAT(v.Brand, ' ', v.Model) AS VehicleName,
+
+        COALESCE(SUM(f.ExpectedRevenue), 0)
+            AS ExpectedMonthlyRevenue,
+
+        COALESCE(SUM(f.AmountPaid), 0)
+            AS ActualCollectedRevenue,
+
+        COALESCE(SUM(
+            CASE
+                WHEN f.RentResponsibility = 'Driver'
+                    THEN f.RentDue - f.AmountPaid
+                ELSE 0
+            END
+        ), 0) AS OutstandingRent,
+
+        COALESCE(SUM(
+            CASE
+                WHEN f.RecordDate > @AsOfDate
+                     AND f.DailyRecordID IS NULL
+                    THEN f.ExpectedRevenue
+                ELSE 0
+            END
+        ), 0) AS RemainingExpectedRevenue,
+
+        COALESCE(SUM(
+            CASE
+                WHEN f.RecordDate <= @AsOfDate
+                     AND f.DailyRecordID IS NULL
+                    THEN f.ExpectedRevenue
+                ELSE 0
+            END
+        ), 0) AS UnrecordedExpectedRevenue,
+
+        SUM(
+            CASE
+                WHEN f.RecordDate <= @AsOfDate
+                     AND f.DailyRecordID IS NULL
+                    THEN 1
+                ELSE 0
+            END
+        ) AS PendingDailyRecords
+
+    FROM dbo.Vehicles v
+
+    LEFT JOIN Forecast f
+        ON f.VehicleID = v.VehicleID
+
+    GROUP BY
+        v.VehicleID,
+        v.Brand,
+        v.Model
+);
+
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'CarrrAppRole') IS NOT NULL
+    GRANT SELECT ON dbo.fn_VehicleRevenueForecast TO CarrrAppRole;
+GO
+
+GO
+
+-- Migration 013: Debt Settlement Integrity
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+GO
+
+BEGIN TRANSACTION;
+
+IF COL_LENGTH(
+    'dbo.DriverManualTransactions',
+    'RequestID'
+) IS NULL
+BEGIN
+    ALTER TABLE dbo.DriverManualTransactions
+    ADD RequestID UNIQUEIDENTIFIER NULL;
+END;
+
+IF COL_LENGTH(
+    'dbo.DriverManualTransactions',
+    'OperationType'
+) IS NULL
+BEGIN
+    ALTER TABLE dbo.DriverManualTransactions
+    ADD OperationType NVARCHAR(30) NULL;
+END;
+
+IF COL_LENGTH(
+    'dbo.DriverManualTransactions',
+    'PaymentMethod'
+) IS NULL
+BEGIN
+    ALTER TABLE dbo.DriverManualTransactions
+    ADD PaymentMethod NVARCHAR(40) NULL;
+END;
+
+COMMIT TRANSACTION;
+GO
+
+BEGIN TRANSACTION;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id =
+        OBJECT_ID('dbo.DriverManualTransactions')
+      AND name =
+        'UX_DriverManualTransactions_RequestID'
+)
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX
+        UX_DriverManualTransactions_RequestID
+    ON dbo.DriverManualTransactions (RequestID)
+    WHERE RequestID IS NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id =
+        OBJECT_ID('dbo.DriverManualTransactions')
+      AND name =
+        'IX_DriverManualTransactions_DriverID'
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX
+        IX_DriverManualTransactions_DriverID
+    ON dbo.DriverManualTransactions (DriverID)
+    INCLUDE (TransactionType, Amount);
+END;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE parent_object_id =
+        OBJECT_ID('dbo.DriverManualTransactions')
+      AND name =
+        'CK_DriverManualTransactions_OperationType'
+)
+BEGIN
+    ALTER TABLE dbo.DriverManualTransactions
+    WITH CHECK ADD CONSTRAINT
+        CK_DriverManualTransactions_OperationType
+    CHECK (
+        (
+            OperationType IS NULL
+            AND RequestID IS NULL
+            AND PaymentMethod IS NULL
+        )
+        OR
+        (
+            OperationType IS NOT NULL
+            AND RequestID IS NOT NULL
+            AND SourceType IS NULL
+            AND SourceDailyRecordID IS NULL
+            AND
+            (
+                (
+                    OperationType = N'ManualAdjustment'
+                    AND PaymentMethod IS NULL
+                )
+                OR
+                (
+                    OperationType = N'DriverSettlement'
+                    AND TransactionType = N'CompanyOwesDriver'
+                    AND PaymentMethod IS NOT NULL
+                    AND PaymentMethod IN
+                        (N'Cash', N'InstaPay', N'Wallet')
+                )
+                OR
+                (
+                    OperationType = N'CompanySettlement'
+                    AND TransactionType = N'DriverOwesCompany'
+                    AND PaymentMethod IS NOT NULL
+                    AND PaymentMethod IN
+                        (N'Cash', N'InstaPay', N'Wallet')
+                )
+            )
+        )
+    );
+END;
+
+COMMIT TRANSACTION;
+GO
+
+PRINT 'Migration 013 - Debt Settlement Integrity completed.';
+GO
+
+-- Migration 014: Reporting V2
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+GO
+
+-- Monthly cash flow from recorded operations.
+-- Debt settlements are not new rental revenue.
+
+-- Reporting V2: consistent financial report reads.
+IF @@TRANCOUNT <> 0
+    THROW 51503, 'Snapshot configuration requires no active transaction.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.databases
+    WHERE database_id = DB_ID()
+      AND snapshot_isolation_state = 1
+)
+BEGIN
+    ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;
+END;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.databases
+    WHERE database_id = DB_ID()
+      AND snapshot_isolation_state = 1
+)
+    THROW 51504, 'Snapshot isolation configuration failed.', 1;
+
+GO
+
+CREATE OR ALTER VIEW dbo.vw_MonthlyFleetCashFlow
+AS
+WITH CashEvents AS
+(
+    SELECT
+        DATEFROMPARTS(
+            YEAR(RecordDate),
+            MONTH(RecordDate),
+            1
+        ) AS MonthStart,
+        CAST(AmountPaid AS decimal(28,2)) AS RentalCollections,
+        CAST(0 AS decimal(28,2)) AS DebtCollections,
+        CAST(0 AS decimal(28,2)) AS CompanyRefunds,
+        CAST(0 AS decimal(28,2)) AS MaintenancePaid,
+        CAST(0 AS decimal(28,2)) AS OtherExpensesPaid
+    FROM dbo.VehicleDailyRecords
+
+    UNION ALL
+
+    SELECT
+        DATEFROMPARTS(
+            YEAR(TransactionDate),
+            MONTH(TransactionDate),
+            1
+        ),
+        0,
+        CASE
+            WHEN OperationType = N'DriverSettlement'
+            THEN Amount ELSE 0
+        END,
+        CASE
+            WHEN OperationType = N'CompanySettlement'
+            THEN Amount ELSE 0
+        END,
+        0,
+        0
+    FROM dbo.DriverManualTransactions
+    WHERE OperationType IN (
+        N'DriverSettlement',
+        N'CompanySettlement'
+    )
+
+    UNION ALL
+
+    SELECT
+        DATEFROMPARTS(
+            YEAR(p.PaymentDateTime),
+            MONTH(p.PaymentDateTime),
+            1
+        ),
+        0,
+        0,
+        0,
+        CASE
+            WHEN e.ExpenseCategory IN (
+                N'Maintenance',
+                N'Oil Change',
+                N'Spare Parts'
+            )
+            THEN p.Amount ELSE 0
+        END,
+        CASE
+            WHEN e.ExpenseCategory NOT IN (
+                N'Maintenance',
+                N'Oil Change',
+                N'Spare Parts'
+            )
+            THEN p.Amount ELSE 0
+        END
+    FROM dbo.VehicleExpensePayments p
+    INNER JOIN dbo.VehicleExpenses e
+        ON e.ExpenseID = p.ExpenseID
+    WHERE p.PaidByParty = N'Company'
+),
+MonthlyTotals AS
+(
+    SELECT
+        MonthStart,
+        CAST(SUM(RentalCollections) AS decimal(28,2)) AS RentalCollections,
+        CAST(SUM(DebtCollections) AS decimal(28,2)) AS DebtCollections,
+        CAST(SUM(CompanyRefunds) AS decimal(28,2)) AS CompanyRefunds,
+        CAST(SUM(MaintenancePaid) AS decimal(28,2)) AS MaintenancePaid,
+        CAST(SUM(OtherExpensesPaid) AS decimal(28,2)) AS OtherExpensesPaid
+    FROM CashEvents
+    GROUP BY MonthStart
+)
+SELECT
+    MonthStart,
+    RentalCollections,
+    DebtCollections,
+    CompanyRefunds,
+    MaintenancePaid,
+    OtherExpensesPaid,
+    CAST(
+        MaintenancePaid + OtherExpensesPaid
+        AS decimal(28,2)
+    ) AS TotalCompanyExpenses,
+    CAST(
+        RentalCollections + DebtCollections
+        AS decimal(28,2)
+    ) AS TotalCashInflows,
+    CAST(
+        CompanyRefunds +
+        MaintenancePaid +
+        OtherExpensesPaid
+        AS decimal(28,2)
+    ) AS TotalCashOutflows,
+    CAST(
+        RentalCollections +
+        DebtCollections -
+        CompanyRefunds -
+        MaintenancePaid -
+        OtherExpensesPaid
+        AS decimal(28,2)
+    ) AS NetCashFlow
+FROM MonthlyTotals;
+GO
+
+-- Monthly driver ledger activity.
+-- Only explicit settlements represent cash movements.
+
+CREATE OR ALTER VIEW dbo.vw_MonthlyDriverDebtActivity
+AS
+SELECT
+    DriverID,
+    DATEFROMPARTS(
+        YEAR(TransactionDate),
+        MONTH(TransactionDate),
+        1
+    ) AS MonthStart,
+
+    SUM(
+        CASE
+            WHEN OperationType = N'DriverSettlement'
+            THEN Amount ELSE 0
+        END
+    ) AS DebtCollections,
+
+    SUM(
+        CASE
+            WHEN OperationType = N'CompanySettlement'
+            THEN Amount ELSE 0
+        END
+    ) AS CompanyRefunds,
+
+    SUM(
+        CASE
+            WHEN SourceType = N'DailyRentShortfall'
+            THEN
+                CASE
+                    WHEN TransactionType = N'DriverOwesCompany'
+                    THEN Amount ELSE -Amount
+                END
+            ELSE 0
+        END
+    ) AS AutomaticRentAdjustments,
+
+    SUM(
+        CASE
+            WHEN SourceType IS NULL
+             AND (
+                 OperationType IS NULL
+                 OR OperationType = N'ManualAdjustment'
+             )
+            THEN
+                CASE
+                    WHEN TransactionType = N'DriverOwesCompany'
+                    THEN Amount ELSE -Amount
+                END
+            ELSE 0
+        END
+    ) AS ManualAdjustments,
+
+    SUM(
+        CASE
+            WHEN TransactionType = N'DriverOwesCompany'
+            THEN Amount ELSE -Amount
+        END
+    ) AS NetBalanceMovement,
+
+    COUNT_BIG(*) AS TransactionCount
+
+FROM dbo.DriverManualTransactions
+GROUP BY
+    DriverID,
+    DATEFROMPARTS(
+        YEAR(TransactionDate),
+        MONTH(TransactionDate),
+        1
+    );
+GO
+
+-- Historical effective-date balances.
+-- Positive: driver owes company.
+-- Negative: company owes driver.
+
+CREATE OR ALTER FUNCTION dbo.fn_DriverDebtBalanceAsOf
+(
+    @AsOfDate date
+)
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT
+        d.DriverID,
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN t.TransactionType = N'DriverOwesCompany'
+                    THEN t.Amount
+                    WHEN t.TransactionType = N'CompanyOwesDriver'
+                    THEN -t.Amount
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS HistoricalBalance
+    FROM dbo.Drivers d
+    LEFT JOIN dbo.DriverManualTransactions t
+        ON t.DriverID = d.DriverID
+       AND t.TransactionDate <= @AsOfDate
+    GROUP BY d.DriverID
+);
+GO
+
+-- Read-only application permissions.
+
+IF DATABASE_PRINCIPAL_ID(N'CarrrAppRole') IS NOT NULL
+BEGIN
+    GRANT SELECT ON dbo.vw_MonthlyFleetCashFlow
+        TO CarrrAppRole;
+
+    GRANT SELECT ON dbo.vw_MonthlyDriverDebtActivity
+        TO CarrrAppRole;
+
+    GRANT SELECT ON dbo.fn_DriverDebtBalanceAsOf
+        TO CarrrAppRole;
+END;
+GO
+
+PRINT 'Migration 014 - Reporting V2 completed.';
+GO
+
+-- Migration 015 - Expense request idempotency
+-- Protect financial operations against duplicate submissions.
+-- Existing expense records remain unchanged.
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+IF DB_NAME() <> N'CarrrDB_Test'
+    THROW 51510, 'Unexpected database.', 1;
+
+IF @@TRANCOUNT <> 0
+    THROW 51511, 'Active transaction detected.', 1;
+
+IF OBJECT_ID(N'dbo.VehicleExpenses', N'U') IS NULL
+    THROW 51512, 'VehicleExpenses table missing.', 1;
+
+IF COL_LENGTH(N'dbo.VehicleExpenses', N'ExpenseID') IS NULL
+    THROW 51513, 'ExpenseID column missing.', 1;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    IF OBJECT_ID(N'dbo.ExpenseRequests') IS NOT NULL
+       AND OBJECT_ID(N'dbo.ExpenseRequests', N'U') IS NULL
+        THROW 51514, 'ExpenseRequests exists with an unexpected object type.', 1;
+
+    IF OBJECT_ID(N'dbo.ExpenseRequests', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.ExpenseRequests
+        (
+            RequestID UNIQUEIDENTIFIER NOT NULL,
+
+            OperationType NVARCHAR(30) NOT NULL,
+
+            ExpenseID INT NOT NULL,
+
+            RequestHash BINARY(32) NOT NULL,
+
+            CreatedAtUtc DATETIME2(3) NOT NULL
+                CONSTRAINT DF_ExpenseRequests_CreatedAtUtc
+                DEFAULT SYSUTCDATETIME(),
+
+            CONSTRAINT PK_ExpenseRequests
+                PRIMARY KEY CLUSTERED (RequestID),
+
+            CONSTRAINT FK_ExpenseRequests_VehicleExpenses
+                FOREIGN KEY (ExpenseID)
+                REFERENCES dbo.VehicleExpenses (ExpenseID),
+
+            CONSTRAINT CK_ExpenseRequests_OperationType
+                CHECK
+                (
+                    OperationType IN
+                    (
+                        N'CreateExpense',
+                        N'UpdateExpense',
+                        N'AddPayment',
+                        N'AddAllocation'
+                    )
+                ),
+
+            CONSTRAINT CK_ExpenseRequests_RequestID
+                CHECK
+                (
+                    RequestID <>
+                    '00000000-0000-0000-0000-000000000000'
+                )
+        );
+
+        CREATE NONCLUSTERED INDEX IX_ExpenseRequests_ExpenseID
+            ON dbo.ExpenseRequests (ExpenseID, CreatedAtUtc);
+    END;
+
+    -- Validate both new and existing installations.
+    DECLARE @ExpenseRequestsObjectId INT =
+        OBJECT_ID(N'dbo.ExpenseRequests', N'U');
+
+    IF @ExpenseRequestsObjectId IS NULL
+        THROW 51515, 'ExpenseRequests table missing.', 1;
+
+    IF (
+        SELECT COUNT(*)
+        FROM sys.columns
+        WHERE object_id = @ExpenseRequestsObjectId
+    ) <> 5
+        THROW 51516, 'Unexpected ExpenseRequests column count.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM
+        (
+            VALUES
+                (N'RequestID', N'uniqueidentifier', 16),
+                (N'OperationType', N'nvarchar', 60),
+                (N'ExpenseID', N'int', 4),
+                (N'RequestHash', N'binary', 32),
+                (N'CreatedAtUtc', N'datetime2', 7)
+        ) AS expected(ColumnName, TypeName, MaxLength)
+        LEFT JOIN sys.columns AS c
+            ON c.object_id = @ExpenseRequestsObjectId
+           AND c.name = expected.ColumnName
+        WHERE c.column_id IS NULL
+           OR TYPE_NAME(c.user_type_id) <> expected.TypeName
+           OR c.max_length <> expected.MaxLength
+           OR c.is_nullable <> 0
+           OR c.is_computed <> 0
+           OR c.is_identity <> 0
+           OR (c.name = N'CreatedAtUtc' AND c.scale <> 3)
+    )
+        THROW 51517, 'ExpenseRequests column structure mismatch.', 1;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.indexes AS i
+        INNER JOIN sys.index_columns AS ic
+            ON ic.object_id = i.object_id
+           AND ic.index_id = i.index_id
+        INNER JOIN sys.columns AS c
+            ON c.object_id = ic.object_id
+           AND c.column_id = ic.column_id
+        WHERE i.object_id = @ExpenseRequestsObjectId
+          AND i.name = N'PK_ExpenseRequests'
+          AND i.is_primary_key = 1
+          AND i.is_unique = 1
+          AND i.is_disabled = 0
+          AND i.ignore_dup_key = 0
+          AND i.type = 1
+          AND ic.key_ordinal = 1
+          AND c.name = N'RequestID'
+          AND NOT EXISTS
+          (
+              SELECT 1
+              FROM sys.index_columns AS otherKey
+              WHERE otherKey.object_id = i.object_id
+                AND otherKey.index_id = i.index_id
+                AND otherKey.key_ordinal > 1
+          )
+    )
+        THROW 51518, 'ExpenseRequests primary key mismatch.', 1;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.foreign_keys AS fk
+        INNER JOIN sys.foreign_key_columns AS fkc
+            ON fkc.constraint_object_id = fk.object_id
+        WHERE fk.parent_object_id = @ExpenseRequestsObjectId
+          AND fk.referenced_object_id =
+              OBJECT_ID(N'dbo.VehicleExpenses', N'U')
+          AND fk.name = N'FK_ExpenseRequests_VehicleExpenses'
+          AND fk.is_disabled = 0
+          AND fk.is_not_trusted = 0
+          AND fk.delete_referential_action = 0
+          AND fk.update_referential_action = 0
+          AND COL_NAME(
+              fkc.parent_object_id,
+              fkc.parent_column_id
+          ) = N'ExpenseID'
+          AND COL_NAME(
+              fkc.referenced_object_id,
+              fkc.referenced_column_id
+          ) = N'ExpenseID'
+    )
+        THROW 51519, 'ExpenseRequests foreign key mismatch.', 1;
+
+    IF (
+        SELECT COUNT(*)
+        FROM sys.check_constraints
+        WHERE parent_object_id = @ExpenseRequestsObjectId
+          AND name IN
+          (
+              N'CK_ExpenseRequests_OperationType',
+              N'CK_ExpenseRequests_RequestID'
+          )
+          AND is_disabled = 0
+          AND is_not_trusted = 0
+    ) <> 2
+        THROW 51550, 'ExpenseRequests check constraints missing or disabled.', 1;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.default_constraints AS dc
+        WHERE dc.parent_object_id = @ExpenseRequestsObjectId
+          AND dc.name = N'DF_ExpenseRequests_CreatedAtUtc'
+          AND COL_NAME(
+              dc.parent_object_id,
+              dc.parent_column_id
+          ) = N'CreatedAtUtc'
+          AND LOWER(dc.definition) LIKE N'%sysutcdatetime%'
+    )
+        THROW 51551, 'ExpenseRequests UTC default mismatch.', 1;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.indexes AS i
+        WHERE i.object_id = @ExpenseRequestsObjectId
+          AND i.name = N'IX_ExpenseRequests_ExpenseID'
+          AND i.is_disabled = 0
+          AND i.type = 2
+          AND i.is_unique = 0
+          AND i.has_filter = 0
+          AND INDEX_COL(
+              N'dbo.ExpenseRequests', i.index_id, 1
+          ) = N'ExpenseID'
+          AND INDEX_COL(
+              N'dbo.ExpenseRequests', i.index_id, 2
+          ) = N'CreatedAtUtc'
+          AND INDEX_COL(
+              N'dbo.ExpenseRequests', i.index_id, 3
+          ) IS NULL
+    )
+        THROW 51552, 'ExpenseRequests lookup index mismatch.', 1;
+
+    PRINT 'ExpenseRequests schema validation passed.';
+
+    IF DATABASE_PRINCIPAL_ID(N'CarrrAppRole') IS NOT NULL
+    BEGIN
+        GRANT SELECT, INSERT
+            ON dbo.ExpenseRequests TO CarrrAppRole;
+
+        DENY UPDATE, DELETE
+            ON dbo.ExpenseRequests TO CarrrAppRole;
+    END;
+
+    IF OBJECT_ID(N'dbo.ExpenseRequests', N'U') IS NULL
+        THROW 51515, 'ExpenseRequests creation failed.', 1;
+
+    COMMIT TRANSACTION;
+
+    PRINT 'Migration 015 - Expense request idempotency completed.';
+
+END TRY
+BEGIN CATCH
+
+    IF XACT_STATE() <> 0
+        ROLLBACK TRANSACTION;
+
+    THROW;
+
+END CATCH;
 GO

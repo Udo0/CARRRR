@@ -1,0 +1,550 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./styles/vendor/shadcn-tailwind.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/noto-sans-arabic";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-brand-50: #eaf3ed;
+  --color-brand-100: #dce5dd;
+  --color-brand-500: #278354;
+  --color-brand-600: #206b45;
+  --color-brand-700: #164e36;
+  --color-brand-900: #183b29;
+}
+
+:root {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #183b29;
+  background: #f5f7f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --background: #f5f7f4;
+  --foreground: #183b29;
+  --card: #ffffff;
+  --card-foreground: #183b29;
+  --popover: #ffffff;
+  --popover-foreground: #183b29;
+  --primary: #164e36;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf3ed;
+  --secondary-foreground: #164e36;
+  --muted: #eef2ef;
+  --muted-foreground: #596b60;
+  --accent: #eaf3ed;
+  --accent-foreground: #164e36;
+  --destructive: #dc2626;
+  --border: #dce5dd;
+  --input: #dce5dd;
+  --ring: #278354;
+  --chart-1: #164e36;
+  --chart-2: #278354;
+  --chart-3: #d97706;
+  --chart-4: #64748b;
+  --chart-5: #dc2626;
+  --radius: 0.625rem;
+  --sidebar: #164e36;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #164e36;
+  --sidebar-accent: #286548;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #286548;
+  --sidebar-ring: #86c9a3;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: #164e36;
+  color: white;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'Inter Variable', sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* ===== CARRR MOBILE EXPERIENCE ===== */
+
+@media (max-width: 767px) {
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  textarea,
+  select {
+    font-size: 16px;
+    max-width: 100%;
+    min-width: 0;
+    scroll-margin-block: 5rem;
+  }
+
+  input[data-slot="input"],
+  select {
+    min-height: 44px;
+  }
+
+  textarea[data-slot="textarea"] {
+    min-height: 88px;
+    line-height: 1.6;
+    resize: vertical;
+  }
+
+  button[data-slot="button"],
+  button[data-slot="tabs-trigger"] {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  [data-slot="tabs-list"] {
+    min-height: 48px;
+    height: auto;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    width: calc(100% - 1.5rem);
+    max-width: 32rem;
+
+    max-height: calc(100vh - 2rem);
+
+    max-height: calc(
+      100dvh - 2rem -
+      env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+    );
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 1rem;
+    scrollbar-width: thin;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-slot="dialog-content"] > *,
+  [data-slot="alert-dialog-content"] > * {
+    min-width: 0;
+  }
+
+  [data-slot="dialog-header"] {
+    padding-inline-end: 2.5rem;
+  }
+
+  [data-slot="dialog-title"],
+  [data-slot="dialog-description"],
+  [data-slot="alert-dialog-title"],
+  [data-slot="alert-dialog-description"] {
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+  }
+
+  [data-slot="dialog-footer"],
+  [data-slot="alert-dialog-footer"] {
+    gap: 0.5rem;
+  }
+
+  [data-slot="dialog-content"] form,
+  [data-slot="alert-dialog-content"] form {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-slot="table-container"] {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+
+  [data-slot="table-head"],
+  [data-slot="table-cell"] {
+    padding-block: 0.875rem;
+  }
+
+  [data-slot="card"],
+  [data-slot="card-content"],
+  [data-slot="card-header"] {
+    min-width: 0;
+  }
+
+  [data-slot="card-title"] {
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="alert-description"] {
+    overflow-wrap: anywhere;
+  }
+
+  [dir="rtl"] [data-slot="dialog-header"],
+  [dir="rtl"] [data-slot="alert-dialog-header"] {
+    text-align: right;
+  }
+
+  [dir="rtl"] label,
+  [dir="rtl"] [data-slot="card-title"] {
+    letter-spacing: normal;
+  }
+
+  input[type="tel"],
+  input[type="number"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* ===== END CARRR MOBILE EXPERIENCE ===== */
+
+/* ===== CARRR ARABIC TYPOGRAPHY ===== */
+
+:root {
+  --carrr-font-family:
+    "Inter Variable",
+    "Noto Sans Arabic Variable",
+    "Segoe UI",
+    Arial,
+    sans-serif;
+
+  --font-sans: var(--carrr-font-family);
+  --font-heading: var(--carrr-font-family);
+
+  font-family: var(--carrr-font-family);
+}
+
+body {
+  font-family: var(--carrr-font-family);
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: var(--carrr-font-family);
+}
+
+html[lang="ar"] body {
+  line-height: 1.7;
+}
+
+html[lang="ar"] :where(
+  h1, h2, h3, h4, h5, h6,
+  p, label, button,
+  [data-slot="card-title"],
+  [data-slot="dialog-title"]
+) {
+  letter-spacing: normal;
+}
+
+html[lang="ar"] :where(
+  h1, h2, h3, h4,
+  [data-slot="card-title"],
+  [data-slot="dialog-title"]
+) {
+  line-height: 1.5;
+}
+
+html[lang="ar"] :where(
+  [data-slot="card-description"],
+  [data-slot="dialog-description"],
+  [data-slot="alert-description"]
+) {
+  line-height: 1.75;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== END CARRR ARABIC TYPOGRAPHY ===== */
+
+/* ===== CARRR DIALOG SAFE AREA ===== */
+
+@media (max-width: 767px),
+       (orientation: landscape) and (max-height: 500px) {
+
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+
+    --carrr-safe-top: env(safe-area-inset-top, 0px);
+    --carrr-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --carrr-safe-left: env(safe-area-inset-left, 0px);
+    --carrr-safe-right: env(safe-area-inset-right, 0px);
+
+    top: calc(
+      50% +
+      (var(--carrr-safe-top) - var(--carrr-safe-bottom)) / 2
+    );
+
+    left: calc(
+      50% +
+      (var(--carrr-safe-left) - var(--carrr-safe-right)) / 2
+    );
+
+    width: calc(
+      100% - 1.5rem -
+      var(--carrr-safe-left) -
+      var(--carrr-safe-right)
+    );
+
+    max-height: calc(
+      100dvh - 2rem -
+      var(--carrr-safe-top) -
+      var(--carrr-safe-bottom)
+    );
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 1rem;
+    box-sizing: border-box;
+  }
+
+  [data-slot="dialog-content"] > *,
+  [data-slot="alert-dialog-content"] > * {
+    min-width: 0;
+  }
+}
+
+/* ===== END CARRR DIALOG SAFE AREA ===== */
+
+/* ===== CARRR SIDEBAR SAFE AREA ===== */
+
+[data-sidebar="sidebar"][data-mobile="true"] {
+  box-sizing: border-box;
+
+  max-height: 100dvh;
+
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+
+  overscroll-behavior: contain;
+}
+
+[data-sidebar="sidebar"][data-mobile="true"][data-side="left"] {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+[data-sidebar="sidebar"][data-mobile="true"][data-side="right"] {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+[data-sidebar="sidebar"][data-mobile="true"]
+[data-slot="sidebar-content"] {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 0.75rem;
+}
+
+[data-sidebar="sidebar"][data-mobile="true"]
+[data-slot="sidebar-header"],
+[data-sidebar="sidebar"][data-mobile="true"]
+[data-slot="sidebar-footer"] {
+  flex-shrink: 0;
+}
+
+/* ===== CARRR SIDEBAR SEPARATOR FIX ===== */
+
+[data-sidebar="sidebar"][data-mobile="true"]
+[data-slot="sidebar-separator"] {
+  width: auto;
+  min-width: 0;
+  align-self: stretch;
+  margin-inline: 0.5rem;
+}
+
+/* ===== END CARRR SIDEBAR SAFE AREA ===== */
+
+/* ===== CARRR LANDSCAPE SIDEBAR ===== */
+
+[data-slot="sidebar-container"]
+[data-slot="sidebar-separator"] {
+  width: auto;
+  min-width: 0;
+  align-self: stretch;
+  margin-inline: 0.5rem;
+}
+
+@media (min-width: 768px) and
+       (orientation: landscape) and
+       (max-height: 500px) {
+
+  [data-slot="sidebar"][data-side="left"] {
+    --carrr-sidebar-safe-edge:
+      env(safe-area-inset-left, 0px);
+  }
+
+  [data-slot="sidebar"][data-side="right"] {
+    --carrr-sidebar-safe-edge:
+      env(safe-area-inset-right, 0px);
+  }
+
+  [data-slot="sidebar"][data-state="expanded"]
+  > [data-slot="sidebar-container"],
+  [data-slot="sidebar"][data-state="expanded"]
+  > [data-slot="sidebar-gap"] {
+    width: calc(
+      var(--sidebar-width) +
+      var(--carrr-sidebar-safe-edge, 0px)
+    );
+  }
+
+  [data-slot="sidebar"][data-collapsible="icon"]
+  > [data-slot="sidebar-container"],
+  [data-slot="sidebar"][data-collapsible="icon"]
+  > [data-slot="sidebar-gap"] {
+    width: calc(
+      var(--sidebar-width-icon) +
+      var(--carrr-sidebar-safe-edge, 0px)
+    );
+  }
+
+  [data-slot="sidebar-container"] {
+    box-sizing: border-box;
+    height: 100dvh;
+    max-height: 100dvh;
+    background-color: var(--sidebar);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  [data-slot="sidebar-container"][data-side="left"] {
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+
+  [data-slot="sidebar-container"][data-side="right"] {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  [data-slot="sidebar-container"]
+  [data-slot="sidebar-inner"] {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  [data-slot="sidebar-container"]
+  [data-slot="sidebar-content"] {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  [data-slot="sidebar-container"]
+  [data-slot="sidebar-header"],
+  [data-slot="sidebar-container"]
+  [data-slot="sidebar-footer"] {
+    flex-shrink: 0;
+  }
+}
+
+/* ===== END CARRR LANDSCAPE SIDEBAR ===== */
