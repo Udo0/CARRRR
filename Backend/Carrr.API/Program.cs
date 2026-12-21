@@ -134,11 +134,39 @@ app.Use(async (context, next) =>
 
 app.UseHttpsRedirection();
 
+var serveFrontend = app.Environment.WebRootFileProvider
+    .GetFileInfo("index.html").Exists;
+
+var frontendFiles = new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        context.Context.Response.Headers.CacheControl = "no-cache";
+    }
+};
+
+if (serveFrontend)
+{
+    app.UseWhen(
+        context => !context.Request.Path.StartsWithSegments(
+            "/api", StringComparison.OrdinalIgnoreCase),
+        branch => branch.UseStaticFiles(frontendFiles));
+}
+
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (serveFrontend)
+{
+    app.MapFallback("/api/{**path}", () => Results.NotFound())
+        .RequireAuthorization();
+
+    app.MapFallbackToFile("index.html", frontendFiles)
+        .AllowAnonymous();
+}
 
 app.Run();
