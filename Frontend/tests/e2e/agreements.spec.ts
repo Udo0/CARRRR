@@ -338,7 +338,7 @@ test('AGR-07: renew agreement and preserve previous contract', async ({ page }) 
     name: 'Renew Agreement', exact: true,
   }).click()
 
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: 'Renew Agreement', exact: true })
 
   await dialog.getByLabel('Daily Rent (EGP)').fill('850')
   await dialog.getByLabel('Start Date', { exact: true }).fill('2025-02-01')
@@ -347,7 +347,7 @@ test('AGR-07: renew agreement and preserve previous contract', async ({ page }) 
     name: 'Confirm Renewal', exact: true,
   }).click()
 
-  await expect(dialog).not.toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Ended', exact: true }).click()
 
@@ -401,7 +401,7 @@ test('AGR-08: end rental agreement', async ({ page }) => {
     name: 'End Agreement', exact: true,
   }).click()
 
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: 'End Agreement?', exact: true })
 
   await dialog.getByLabel('End Date', { exact: true }).fill('2025-02-01')
 
@@ -409,7 +409,7 @@ test('AGR-08: end rental agreement', async ({ page }) => {
     name: 'Confirm End Agreement', exact: true,
   }).click()
 
-  await expect(dialog).not.toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Ended', exact: true }).click()
 
