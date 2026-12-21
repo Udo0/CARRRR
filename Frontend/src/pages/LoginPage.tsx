@@ -64,7 +64,7 @@ export default function LoginPage({ onLogin }: Props) {
   }
 
   return (
-    <main className="min-h-dvh w-full min-w-0 bg-background flex flex-col">
+    <main className="min-h-dvh w-full min-w-0 bg-background flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
 
       <header className="bg-white border-b border-brand-100 px-4 md:px-12 py-4 flex flex-wrap items-center justify-between gap-3">
 

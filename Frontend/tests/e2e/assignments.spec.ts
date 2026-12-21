@@ -120,13 +120,13 @@ test.beforeEach(async ({ page }) => {
   }).filter({ visible: true })
 
   await expect(page.getByRole('button', {
-    name: 'Toggle Sidebar',
+    name: /^Toggle sidebar$/i,
     exact: true,
   }).filter({ visible: true })).toBeVisible()
 
   if (await navigationLink.count() === 0) {
     await page.getByRole('button', {
-      name: 'Toggle Sidebar',
+      name: /^Toggle sidebar$/i,
       exact: true,
     }).filter({ visible: true }).click()
   }

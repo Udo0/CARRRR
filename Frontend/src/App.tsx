@@ -7,7 +7,6 @@ import {
 } from 'react-router-dom'
 
 import LoginPage from './pages/LoginPage'
-import MainLayout from './layouts/MainLayout'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import {
@@ -17,6 +16,7 @@ import {
 
 import type { LoginResponse } from './types/auth'
 
+const MainLayout = lazy(() => import('./layouts/MainLayout'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const VehiclesPage = lazy(() => import('./pages/VehiclesPage'))
 const DriversPage = lazy(() => import('./pages/DriversPage'))
@@ -103,24 +103,26 @@ export default function App() {
           />
         </Routes>
       ) : (
-        <MainLayout onLogout={handleLogout}>
-          <Suspense fallback={<PageLoading />}>
-            <Routes>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/vehicles" element={<VehiclesPage />} />
-              <Route path="/drivers" element={<DriversPage />} />
-              <Route path="/assignments" element={<AssignmentsPage />} />
-              <Route path="/agreements" element={<AgreementsPage />} />
-              <Route path="/daily-records" element={<DailyRecordsPage />} />
-              <Route path="/expenses" element={<ExpensesPage />} />
-              <Route path="/debts" element={<DebtsPage />} />
-              <Route path="/history" element={<PendingPage title="History" />} />
-              <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/settings" element={<PendingPage title="Settings" />} />
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </Suspense>
-        </MainLayout>
+        <Suspense fallback={<PageLoading />}>
+          <MainLayout onLogout={handleLogout}>
+            <Suspense fallback={<PageLoading />}>
+              <Routes>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/vehicles" element={<VehiclesPage />} />
+                <Route path="/drivers" element={<DriversPage />} />
+                <Route path="/assignments" element={<AssignmentsPage />} />
+                <Route path="/agreements" element={<AgreementsPage />} />
+                <Route path="/daily-records" element={<DailyRecordsPage />} />
+                <Route path="/expenses" element={<ExpensesPage />} />
+                <Route path="/debts" element={<DebtsPage />} />
+                <Route path="/history" element={<PendingPage title="History" />} />
+                <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/settings" element={<PendingPage title="Settings" />} />
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+            </Suspense>
+          </MainLayout>
+        </Suspense>
       )}
     </BrowserRouter>
   )

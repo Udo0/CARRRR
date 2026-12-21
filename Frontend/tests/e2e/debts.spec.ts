@@ -168,8 +168,7 @@ async function loginAndNavigate(page: Page) {
   }).filter({ visible: true })
 
   const toggle = page.getByRole('button', {
-    name: 'Toggle Sidebar',
-    exact: true,
+    name: /^Toggle sidebar$/i,
   }).filter({ visible: true })
 
   await expect(toggle).toBeVisible()
@@ -1336,4 +1335,193 @@ test('DBT-21 request ID mismatch preserves pending operation', async ({ page }) 
 
   expect(mock.requests).toHaveLength(1)
   expect(mock.transactions).toHaveLength(1)
+})
+
+test.describe('DBT-OFFLINE-87', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+  })
+
+  test(
+    'Protect debt settlement while offline',
+    async ({ page, context }) => {
+
+      const mock = await setupMockApi(page)
+
+      await loginAndNavigate(page)
+      await openSettlement(page)
+
+      const amount = dialog(page).getByLabel('Amount (EGP)')
+
+      const submit = dialog(page).getByRole('button', {
+        name: 'Confirm Payment',
+        exact: true,
+      })
+
+      const warning = page.getByTestId(
+        'debt-offline-warning'
+      )
+
+      await amount.fill('500')
+
+      await expect(submit).toBeEnabled()
+      await expect(warning).toHaveCount(0)
+
+      try {
+        await context.setOffline(true)
+
+        await expect(warning).toBeVisible()
+        await expect(submit).toBeDisabled()
+        await expect(amount).toHaveValue('500')
+
+        await dialog(page).locator('form').evaluate(element => {
+          const form = element as HTMLFormElement
+          form.requestSubmit()
+        })
+
+        await page.waitForTimeout(300)
+
+        expect(mock.requests).toHaveLength(0)
+
+        expect(
+          await page.evaluate(
+            key => sessionStorage.getItem(key),
+            PENDING_KEY
+          )
+        ).toBeNull()
+
+        await context.setOffline(false)
+
+        await expect(warning).toHaveCount(0)
+        await expect(submit).toBeEnabled()
+        await expect(amount).toHaveValue('500')
+
+        expect(mock.requests).toHaveLength(0)
+
+        await submit.click()
+
+        await expect(dialog(page)).toHaveCount(0)
+
+        expect(mock.requests).toHaveLength(1)
+
+        expect(mock.requests[0]).toMatchObject({
+          driverId: 9901,
+          amount: 500,
+          settlementType: 'DriverSettlement',
+        })
+
+        await expectBalance(page, DRIVER_A, 1000)
+
+        console.log('Debt settlement protected.')
+        console.log('Manual submission confirmed once.')
+
+      } finally {
+        await context.setOffline(false)
+      }
+    }
+  )
+
+  test(
+    'Preserve pending request ID across network loss',
+    async ({ page, context }) => {
+
+      const mock = await setupMockApi(page)
+
+      mock.state.failNextPost = true
+
+      await loginAndNavigate(page)
+      await openSettlement(page)
+
+      await dialog(page).getByLabel('Amount (EGP)')
+        .fill('300')
+
+      await dialog(page).getByRole('button', {
+        name: 'Confirm Payment',
+        exact: true,
+      }).click()
+
+      await expect(
+        dialog(page).getByText(
+          /Synthetic concurrent conflict/
+        )
+      ).toBeVisible()
+
+      expect(mock.requests).toHaveLength(1)
+
+      const original = mock.requests[0]
+
+      expect(original.requestId).toBeTruthy()
+
+      const storedBefore = await page.evaluate(
+        key => sessionStorage.getItem(key),
+        PENDING_KEY
+      )
+
+      expect(storedBefore).not.toBeNull()
+
+      const retry = dialog(page).getByRole('button', {
+        name: 'Retry Saved Operation',
+        exact: true,
+      })
+
+      try {
+        await context.setOffline(true)
+
+        await expect(
+          page.getByTestId('debt-offline-warning')
+        ).toBeVisible()
+
+        await expect(retry).toBeDisabled()
+
+        await page.waitForTimeout(300)
+
+        expect(mock.requests).toHaveLength(1)
+
+        const storedOffline = await page.evaluate(
+          key => sessionStorage.getItem(key),
+          PENDING_KEY
+        )
+
+        expect(storedOffline).toEqual(storedBefore)
+
+        await context.setOffline(false)
+
+        await expect(retry).toBeEnabled()
+
+        await page.waitForTimeout(300)
+
+        expect(mock.requests).toHaveLength(1)
+
+        await retry.click()
+
+        await expect(dialog(page)).toHaveCount(0)
+
+        await expectBalance(page, DRIVER_A, 1200)
+
+        expect(mock.requests).toHaveLength(2)
+        expect(mock.requests[1]).toEqual(original)
+
+        expect(
+          mock.transactions.filter(
+            transaction =>
+              transaction.requestId === original.requestId
+          )
+        ).toHaveLength(1)
+
+        expect(
+          await page.evaluate(
+            key => sessionStorage.getItem(key),
+            PENDING_KEY
+          )
+        ).toBeNull()
+
+        console.log('Original request ID preserved.')
+        console.log('Duplicate ledger entries: 0')
+        console.log('Pending operation cleared.')
+
+      } finally {
+        await context.setOffline(false)
+      }
+    }
+  )
 })

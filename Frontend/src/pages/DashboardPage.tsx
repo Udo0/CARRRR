@@ -61,25 +61,21 @@ const quickLinks = [
     title: 'navigation.dailyRecords',
     path: '/daily-records',
     icon: CalendarDays,
-    ready: false,
   },
   {
     title: 'navigation.vehicles',
     path: '/vehicles',
     icon: CarFront,
-    ready: true,
   },
   {
     title: 'navigation.drivers',
     path: '/drivers',
     icon: Users,
-    ready: false,
   },
   {
     title: 'navigation.expenses',
     path: '/expenses',
     icon: Wallet,
-    ready: false,
   },
 ]
 
@@ -307,6 +303,29 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      <nav
+        data-testid="dashboard-quick-actions"
+        aria-label={t('dashboardPage.quickActions')}
+        className="grid grid-cols-2 gap-3"
+      >
+        <Link
+          to="/daily-records"
+          state={{ quickCollection: true }}
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-700 px-3 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-600 active:bg-brand-800 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <CalendarDays className="size-5 shrink-0" aria-hidden="true" />
+          <span>{t('dashboardPage.collectToday')}</span>
+        </Link>
+
+        <Link
+          to="/expenses"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold text-brand-700 shadow-sm transition-colors hover:bg-accent active:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Wallet className="size-5 shrink-0" aria-hidden="true" />
+          <span>{t('dashboardPage.manageExpenses')}</span>
+        </Link>
+      </nav>
+
       {loading && <DashboardLoading />}
 
       {error && (
@@ -438,11 +457,7 @@ export default function DashboardPage() {
                         {t(item.title)}
                       </p>
 
-                      {!item.ready && (
-                        <p className="text-xs text-muted-foreground">
-                          {t('dashboardPage.comingSoon')}
-                        </p>
-                      )}
+
                     </div>
 
                     <ArrowRight className="rtl:rotate-180 hidden size-4 shrink-0 sm:block" />

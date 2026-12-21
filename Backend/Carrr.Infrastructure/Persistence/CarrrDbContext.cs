@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Carrr.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +29,8 @@ public partial class CarrrDbContext : DbContext
     public virtual DbSet<Vehicle> Vehicles { get; set; }
 
     public virtual DbSet<VehicleDailyRecord> VehicleDailyRecords { get; set; }
+
+    public virtual DbSet<ExpenseRequestLog> ExpenseRequests { get; set; }
 
     public virtual DbSet<VehicleExpense> VehicleExpenses { get; set; }
 
@@ -291,6 +293,49 @@ entity.HasIndex(
                 .HasForeignKey(d => d.VehicleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_DailyRecords_Vehicles");
+        });
+
+        modelBuilder.Entity<ExpenseRequestLog>(entity =>
+        {
+            entity.ToTable("ExpenseRequests", "dbo");
+
+            entity.HasKey(e => e.RequestId)
+                .HasName("PK_ExpenseRequests");
+
+            entity.Property(e => e.RequestId)
+                .HasColumnName("RequestID")
+                .ValueGeneratedNever();
+
+            entity.Property(e => e.OperationType)
+                .HasMaxLength(30)
+                .IsRequired();
+
+            entity.Property(e => e.ExpenseId)
+                .HasColumnName("ExpenseID");
+
+            entity.Property(e => e.RequestHash)
+                .HasColumnType("binary(32)")
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAtUtc)
+                .HasColumnType("datetime2(3)")
+                .HasDefaultValueSql("SYSUTCDATETIME()")
+                .ValueGeneratedOnAdd();
+
+            entity.HasIndex(e => new
+            {
+                e.ExpenseId,
+                e.CreatedAtUtc
+            })
+            .HasDatabaseName("IX_ExpenseRequests_ExpenseID");
+
+            entity.HasOne<VehicleExpense>()
+                .WithMany()
+                .HasForeignKey(e => e.ExpenseId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName(
+                    "FK_ExpenseRequests_VehicleExpenses"
+                );
         });
 
         modelBuilder.Entity<VehicleExpense>(entity =>

@@ -1,5 +1,6 @@
 import { useFleetText } from '../i18n/fleetText'
 import { useTranslation } from 'react-i18next'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -208,6 +209,8 @@ const [storageError, setStorageError] =
   useState(initialStorage.error)
 
   const submittingRef = useRef(false)
+  const { isOffline } = useNetworkStatus()
+  const { t: networkText } = useTranslation()
 
   const [transactions, setTransactions] =
     useState<DebtTransaction[]>([])
@@ -386,7 +389,11 @@ function retryHistory() {
   }
 
   async function executeRequest(operation: PendingRequest) {
-    if (submittingRef.current) return
+    if (
+      submittingRef.current ||
+      isOffline ||
+      !navigator.onLine
+    ) return
 
     submittingRef.current = true
     setSubmitting(true)
@@ -459,7 +466,13 @@ function retryHistory() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (submittingRef.current || pending || storageError) return
+    if (
+      submittingRef.current ||
+      pending ||
+      storageError ||
+      isOffline ||
+      !navigator.onLine
+    ) return
 
     setFormError('')
 
@@ -622,6 +635,15 @@ function retryHistory() {
 
       {pending && (
         <Card className="border-amber-500/50">
+          {isOffline && (
+            <div
+              role="alert"
+              data-testid="pending-debt-offline-warning"
+              className="mx-4 mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+            >
+              {networkText('networkStatus.offline')}
+            </div>
+          )}
           <CardHeader>
             <CardTitle>{ft("Pending financial operation")}</CardTitle>
           </CardHeader>
@@ -664,7 +686,7 @@ function retryHistory() {
             </p>
 
             <Button
-              disabled={submitting || Boolean(storageError)}
+              disabled={isOffline || submitting || Boolean(storageError)}
               onClick={() => void executeRequest(pending)}
             >
               {submitting ? ft("Confirming...") : ft("Retry Saved Operation")}
@@ -957,6 +979,16 @@ function retryHistory() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
 
+              {isOffline && (
+                <div
+                  role="alert"
+                  data-testid="debt-offline-warning"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+                >
+                  {networkText('networkStatus.offline')}
+                </div>
+              )}
+
               {formError && (
                 <Alert>
                   <AlertDescription role="alert">
@@ -1159,7 +1191,7 @@ function retryHistory() {
                 {pending ? (
                   <Button
                     type="button"
-                    disabled={submitting || Boolean(storageError)}
+                    disabled={isOffline || submitting || Boolean(storageError)}
                     onClick={() => void executeRequest(pending)}
                   >
                     {submitting ? ft("Confirming...") : ft("Retry Saved Operation")}
@@ -1168,7 +1200,7 @@ function retryHistory() {
                   <Button
                     type="submit"
                     disabled={
-                      submitting ||
+                      isOffline || submitting ||
                       !selectedDriver ||
 
                       Boolean(storageError) ||
