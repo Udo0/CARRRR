@@ -82,6 +82,48 @@ public sealed partial class ExpenseIdempotencyIntegrationTests
             HttpStatusCode.Created);
     }
 
+
+    [ExpenseDatabaseFact]
+    public Task API06_ExpenseResponseContract()
+        => RunHttpTest(async client =>
+        {
+            var created = await CreateThroughApi(
+                client, Expense(Guid.NewGuid()));
+
+            using var payment = await client.PostAsJsonAsync(
+                $"/api/expenses/{created.ExpenseId}/payments",
+                Payment(Guid.NewGuid()));
+
+            await ReadExpense(payment, HttpStatusCode.OK);
+
+            using var allocation = await client.PostAsJsonAsync(
+                $"/api/expenses/{created.ExpenseId}/allocations",
+                Allocation(Guid.NewGuid()));
+
+            await ReadExpense(allocation, HttpStatusCode.OK);
+
+            using var response = await client.GetAsync("/api/expenses");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var expenses = await response.Content
+                .ReadFromJsonAsync<List<ExpenseDto>>();
+
+            Assert.NotNull(expenses);
+
+            var expense = Assert.Single(expenses,
+                item => item.ExpenseId == created.ExpenseId);
+
+            Assert.Equal(created.VehicleId, expense.VehicleId);
+            Assert.Equal(1500m, expense.TotalAmount);
+            Assert.Equal(500m, expense.TotalPaid);
+            Assert.Equal(250m, expense.TotalAllocated);
+            Assert.Equal(1000m, expense.RemainingAmount);
+            Assert.Equal(1250m, expense.UnallocatedAmount);
+
+            await VerifyCounts(1, 1, 1, 3);
+        });
+
     [ExpenseDatabaseFact]
     public Task API10_CreateExpenseReplay()
         => RunHttpTest(async client =>

@@ -120,41 +120,6 @@ public sealed class ExpenseApiAuthenticationTests
     }
 
     [ExpenseDatabaseFact]
-    public async Task API06_ExpenseResponseContract()
-    {
-        using var client = CreateClient();
-
-        using var response =
-            await client.GetAsync("/api/expenses");
-
-        Assert.Equal(
-            HttpStatusCode.OK,
-            response.StatusCode);
-
-        var expenses = await response.Content
-            .ReadFromJsonAsync<List<ExpenseDto>>();
-
-        Assert.NotNull(expenses);
-        Assert.NotEmpty(expenses);
-
-        foreach (var expense in expenses)
-        {
-            Assert.True(expense.ExpenseId > 0);
-            Assert.True(expense.VehicleId > 0);
-            Assert.True(expense.TotalAmount > 0);
-            Assert.True(expense.TotalPaid >= 0);
-
-            Assert.Equal(
-                expense.TotalAmount - expense.TotalPaid,
-                expense.RemainingAmount);
-
-            Assert.Equal(
-                expense.TotalAmount - expense.TotalAllocated,
-                expense.UnallocatedAmount);
-        }
-    }
-
-    [ExpenseDatabaseFact]
     public async Task API07_MissingExpenseReturns404()
     {
         using var client = CreateClient();
