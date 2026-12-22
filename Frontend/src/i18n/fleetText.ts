@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 const arabic: Record<string, string> = {
     "Review vehicle and driver history.": "راجع سجلات السيارات والسائقين.",
-  "From date": "من تاريخ",
+    "From date": "من تاريخ",
   "To date": "إلى تاريخ",
   "Record type": "نوع السجل",
   "Search records": "البحث في السجلات",
@@ -476,7 +476,29 @@ const arabic: Record<string, string> = {
   "Other Expenses": "مصروفات أخرى",
   "Total Cash Inflows": "إجمالي التدفقات النقدية الداخلة",
   "Total Cash Outflows": "إجمالي التدفقات النقدية الخارجة",
-  "Opening Debt": "صافي المديونية أول الفترة"
+  "Opening Debt": "صافي المديونية أول الفترة",
+  "Settings": "الإعدادات",
+  "Manage your account and app preferences.": "إدارة حسابك وتفضيلات التطبيق.",
+  "Account information": "بيانات الحساب",
+  "Loading account...": "جارٍ تحميل بيانات الحساب...",
+  "Unable to load account.": "تعذر تحميل بيانات الحساب.",
+  "Username": "اسم المستخدم",
+  "Role": "نوع الحساب",
+  "Owner": "المالك",
+  "Language": "اللغة",
+  "Report preferences": "تفضيلات التقارير",
+  "Choose the default report period.": "اختر الفترة الافتراضية للتقارير.",
+  "Unable to save preferences.": "تعذر حفظ التفضيلات.",
+  "Security": "الأمان",
+  
+"Report image": "صورة التقرير",
+ "Download image": "تحميل الصورة",
+ "Share image": "مشاركة الصورة",
+ "WhatsApp number": "رقم الواتساب",
+ "Egyptian numbers use +20 automatically.": "يتم إضافة كود مصر +20 تلقائياً.",
+ "Download the image and attach it to the selected chat.": "حمّل الصورة وأرفقها بالمحادثة المحددة.",
+ "Report details": "تفاصيل التقرير",
+ "Unable to share image. Download it instead.": "تعذرت مشاركة الصورة. يمكنك تحميلها بدلاً من ذلك.","Password changes are managed through hosting configuration in V1.": "يتم تغيير كلمة المرور من إعدادات الاستضافة في الإصدار الأول.",
 }
 
 export function useFleetText(context?: 'assignment' | 'agreement') {
