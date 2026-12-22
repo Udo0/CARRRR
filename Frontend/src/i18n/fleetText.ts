@@ -1,6 +1,19 @@
 import { useTranslation } from 'react-i18next'
 
 const arabic: Record<string, string> = {
+    "Review vehicle and driver history.": "راجع سجلات السيارات والسائقين.",
+  "From date": "من تاريخ",
+  "To date": "إلى تاريخ",
+  "Record type": "نوع السجل",
+  "Search records": "البحث في السجلات",
+  "Search records...": "ابحث في السجلات...",
+  "Clear filters": "مسح الفلاتر",
+  "Invalid date range.": "الفترة الزمنية غير صحيحة.",
+  "Unable to load vehicles or drivers.": "تعذر تحميل السيارات أو السائقين.",
+  "Select a vehicle or driver to view history.": "اختر سيارة أو سائقًا لعرض السجل.",
+  "Unable to load history.": "تعذر تحميل السجل.",
+  "Records found": "عدد السجلات",
+  "Show more": "عرض المزيد",
   "Quick collection": "تحصيل سريع",
   "Full rent": "تحصيل كامل",
   "No payment": "بدون تحصيل",

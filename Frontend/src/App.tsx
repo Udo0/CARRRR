@@ -26,6 +26,7 @@ const DailyRecordsPage = lazy(() => import('./pages/DailyRecordsPage'))
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'))
 const DebtsPage = lazy(() => import('./pages/DebtsPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage'))
+const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 function PageLoading() {
   return (
     <div role="status" aria-label="Loading page" className="space-y-4">
@@ -115,7 +116,7 @@ export default function App() {
                 <Route path="/daily-records" element={<DailyRecordsPage />} />
                 <Route path="/expenses" element={<ExpensesPage />} />
                 <Route path="/debts" element={<DebtsPage />} />
-                <Route path="/history" element={<PendingPage title="History" />} />
+                <Route path="/history" element={<HistoryPage />} />
                 <Route path="/reports" element={<ReportsPage />} />
                 <Route path="/settings" element={<PendingPage title="Settings" />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
