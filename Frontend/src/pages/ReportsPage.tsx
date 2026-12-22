@@ -1,5 +1,7 @@
 import { useFleetText } from '../i18n/fleetText'
 import { useTranslation } from 'react-i18next'
+import { getDefaultReportPeriod } from '../lib/preferences'
+import ReportSharePanel from '../components/ReportSharePanel'
 
 import { useEffect, useState } from 'react'
 import {
@@ -18,12 +20,21 @@ import type {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
+function getLocalReportDate() {
+  const now = new Date()
+
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
 export default function ReportsPage() {
   const ft = useFleetText()
   const { i18n } = useTranslation()
   const [periodType, setPeriodType] =
-    useState<ReportingPeriodType>('weekly')
-
+    useState<ReportingPeriodType>(getDefaultReportPeriod())
+  const [referenceDate, setReferenceDate] = useState(getLocalReportDate)
   const [report, setReport] =
     useState<PeriodFleetReportDto | null>(null)
 
@@ -35,13 +46,19 @@ export default function ReportsPage() {
 
     async function loadReport() {
       setLoading(true)
+      setReport(null)
       setError(null)
 
       try {
         const response = await reportsApi.getPeriod({
-          periodType,
-          signal: controller.signal,
-        })
+        periodType,
+        referenceDate,
+        signal: controller.signal,
+    })
+
+     if (!controller.signal.aborted) {
+     setReport(response.data)
+}
 
 
 setReport(response.data)
@@ -63,7 +80,7 @@ setReport(response.data)
     loadReport()
 
     return () => controller.abort()
-  }, [periodType])
+  }, [periodType, referenceDate])
 
   const money = (value: number) =>
     new Intl.NumberFormat(i18n.resolvedLanguage === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
@@ -127,6 +144,28 @@ setReport(response.data)
         </div>
       </div>
 
+      <label className="block max-w-sm space-y-2 text-sm">
+        <span>{ft('Report reference date')}</span>
+
+        <input
+          type="date"
+          aria-label={ft('Report reference date')}
+          className="h-10 w-full rounded-md border border-input bg-background px-3"
+          value={referenceDate}
+          max={getLocalReportDate()}
+          onChange={e => {
+            const next = e.target.value || getLocalReportDate()
+
+            if (next !== referenceDate) {
+              setReport(null)
+              setLoading(true)
+              setError(null)
+              setReferenceDate(next)
+            }
+          }}
+        />
+      </label>
+
       {loading && (
         <div className="py-12 text-center text-muted-foreground">
           {ft("Loading financial reports...")}
@@ -139,8 +178,14 @@ setReport(response.data)
         </div>
       )}
 
-      {report && (
+      {!loading && !error && report && (
         <>
+             <ReportSharePanel
+                key={`${periodType}:${referenceDate}`}
+                periodType={periodType}
+                referenceDate={referenceDate}
+                vehicles={report.vehicles}
+                />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {stats.map(item => {
               const Icon = item.icon
@@ -293,3 +338,4 @@ setReport(response.data)
     </section>
   )
 }
+
