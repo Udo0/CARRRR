@@ -48,7 +48,7 @@ test('API-01 production release browser smoke', async ({ page, baseURL }) => {
   await navigate(page, '/settings')
 
   await expect(
-    page.getByRole('heading', { name: 'Settings', exact: true })
+    page.locator('section').getByRole('heading', { name: 'Settings', exact: true })
   ).toBeVisible()
 
   await expect(
