@@ -218,3 +218,196 @@ jobs:
           for result in $RESULTS; do
             [[ "$result" == success ]] || exit 1
           done
+
+  release-package:
+    name: Carrr Release Package
+    needs: gate
+    runs-on: windows-2025
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Verify repository privacy
+        run: python scripts/security/privacy_gate.py
+
+      - name: Build verified release
+        shell: pwsh
+        run: |
+          $release = Join-Path $env:RUNNER_TEMP "carrr-release"
+
+          & ./scripts/deployment/Build-Release.ps1 `
+            -OutputPath $release `
+            -Revision $env:GITHUB_SHA
+
+      - name: Upload verified release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: carrr-release-${{ github.sha }}
+          path: ${{ runner.temp }}/carrr-release
+          if-no-files-found: error
+          retention-days: 14
+
+  production-release-smoke:
+    name: Carrr Production Release Smoke
+    needs: release-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Download verified release
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: carrr-release-${{ github.sha }}
+          path: ${{ runner.temp }}/carrr-release
+
+      - name: Install browser test dependencies
+        working-directory: Frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+
+      - name: Generate isolated SQL credentials
+        run: |
+          password="Ci!$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "SQLCMDPASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Start disposable SQL Server
+        run: |
+          export MSSQL_SA_PASSWORD="$SQLCMDPASSWORD"
+
+          docker run -d \
+            --name carrr-release-sql \
+            -p 127.0.0.1:1433:1433 \
+            -e ACCEPT_EULA=Y \
+            -e MSSQL_SA_PASSWORD \
+            mcr.microsoft.com/mssql/server:2025-latest
+
+          for i in {1..60}; do
+            if docker exec -e SQLCMDPASSWORD carrr-release-sql \
+              /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -b -Q "SELECT 1" \
+              > /dev/null 2>&1; then
+
+              echo "Disposable SQL Server ready"
+              exit 0
+            fi
+
+            sleep 3
+          done
+
+          echo "SQL Server startup failed"
+          exit 1
+
+      - name: Install isolated test database
+        run: |
+          docker cp Database/Testing/CarrrDB_Test_Setup.sql \
+            carrr-release-sql:/tmp/CarrrDB_Test_Setup.sql
+
+          docker exec -e SQLCMDPASSWORD carrr-release-sql \
+            /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -b -I \
+            -i /tmp/CarrrDB_Test_Setup.sql
+
+          docker exec -e SQLCMDPASSWORD carrr-release-sql \
+            /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -b \
+            -d CarrrDB_Test \
+            -Q "IF DB_NAME() <> N'CarrrDB_Test' OR DB_ID(N'CarrrDB') IS NOT NULL THROW 51000, 'Unsafe test database environment', 1;"
+
+      - name: Test published production application
+        run: |
+          python -u scripts/deployment/Smoke-Release.py \
+            "$RUNNER_TEMP/carrr-release"
+
+      - name: Cleanup isolated SQL Server
+        if: always()
+        run: docker rm -f -v carrr-release-sql || true
+
+  deploy-production:
+    name: Carrr Production Deployment
+    needs: [gate, release-package, production-release-smoke]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-2025
+    timeout-minutes: 20
+
+    environment:
+      name: Production
+
+    concurrency:
+      group: carrr-production
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Verify latest main revision
+        id: revision
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $head = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq ".object.sha"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Unable to verify main revision."
+          }
+
+          if ($head.Trim() -ne $env:GITHUB_SHA) {
+            "deploy=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Skipping outdated release."
+          }
+          else {
+            "deploy=true" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Download verified release
+        if: steps.revision.outputs.deploy == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: carrr-release-${{ github.sha }}
+          path: ${{ runner.temp }}/carrr-release
+
+      - name: Deploy using WebDeploy
+        if: steps.revision.outputs.deploy == 'true'
+        shell: pwsh
+        env:
+          WEBDEPLOY_URL: ${{ secrets.WEBDEPLOY_URL }}
+          WEBDEPLOY_SITE: ${{ secrets.WEBDEPLOY_SITE }}
+          WEBDEPLOY_USERNAME: ${{ secrets.WEBDEPLOY_USERNAME }}
+          WEBDEPLOY_PASSWORD: ${{ secrets.WEBDEPLOY_PASSWORD }}
+          CARRR_SITE_URL: ${{ secrets.CARRR_SITE_URL }}
+          CARRR_DEPLOY_MODE: ${{ vars.CARRR_DEPLOY_MODE }}
+        run: |
+          & ./scripts/deployment/Deploy-Release.ps1 `
+            -ReleasePath (Join-Path $env:RUNNER_TEMP "carrr-release") `
+            -Revision $env:GITHUB_SHA

@@ -26,6 +26,8 @@ const DailyRecordsPage = lazy(() => import('./pages/DailyRecordsPage'))
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'))
 const DebtsPage = lazy(() => import('./pages/DebtsPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage'))
+const HistoryPage = lazy(() => import('./pages/HistoryPage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 function PageLoading() {
   return (
     <div role="status" aria-label="Loading page" className="space-y-4">
@@ -40,16 +42,8 @@ function PageLoading() {
   )
 }
 
-function PendingPage({ title }: { title: string }) {
-  return (
-    <section className="rounded-xl border bg-card p-6">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        This module is under development.
-      </p>
-    </section>
-  )
-}
+
+  
 
 export default function App() {
   const [session, setSession] =
@@ -115,9 +109,9 @@ export default function App() {
                 <Route path="/daily-records" element={<DailyRecordsPage />} />
                 <Route path="/expenses" element={<ExpensesPage />} />
                 <Route path="/debts" element={<DebtsPage />} />
-                <Route path="/history" element={<PendingPage title="History" />} />
+                <Route path="/history" element={<HistoryPage />} />
                 <Route path="/reports" element={<ReportsPage />} />
-                <Route path="/settings" element={<PendingPage title="Settings" />} />
+                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
             </Suspense>

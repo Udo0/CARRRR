@@ -501,4 +501,38 @@ public sealed class ShareableReportServiceTests
                 report.Text);
         }
     }
+
+    [Fact]
+    public void VehicleReport_ExcludesOtherVehiclesAndFleetTotals()
+    {
+        var fleet = CreateFleet();
+
+        fleet.Vehicles = new List<PeriodVehicleReportDto>
+        {
+            fleet.Vehicles.Single(),
+            new()
+            {
+                VehicleId = 2,
+                VehicleName = "Synthetic Vehicle 02",
+                RentDue = 98765m,
+                RentalCollections = 98765m
+            }
+        };
+
+        fleet.CashFlow = new PeriodCashFlowDto
+        {
+            RentalCollections = 101965m
+        };
+
+        var report = ShareableReportService
+            .CreateVehicleReport(fleet, 1);
+
+        Assert.Equal("vehicle", report.Scope);
+        Assert.Contains("Demo Vehicle 01", report.Text);
+
+        Assert.DoesNotContain("Synthetic Vehicle 02", report.Text);
+        Assert.DoesNotContain("98,765.00", report.Text);
+        Assert.DoesNotContain("101,965.00", report.Text);
+        Assert.DoesNotContain("Closing driver receivables", report.Text);
+    }
 }
