@@ -164,7 +164,7 @@ public sealed class ExpenseRepository : IExpenseRepository
 
         if (request.ExpenseDate == default ||
             request.ExpenseDate >
-                DateOnly.FromDateTime(DateTime.Today))
+                ExpenseBusinessDate.Today(DateTime.UtcNow))
         {
             throw new ExpenseException(
                 400, "Invalid expense date.");
@@ -544,8 +544,8 @@ public sealed class ExpenseRepository : IExpenseRepository
     {
         ValidateAmount(request.Amount);
 
-        if (request.PaymentDateTime == default ||
-            request.PaymentDateTime > DateTime.Now)
+        if (!ExpenseBusinessDate.IsValidPaymentDate(
+            request.PaymentDateTime, DateTime.UtcNow))
         {
             throw new ExpenseException(
                 400, "Invalid payment date.");

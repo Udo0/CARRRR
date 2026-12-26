@@ -341,6 +341,63 @@ public sealed partial class ExpenseIdempotencyIntegrationTests
         });
 
     [ExpenseDatabaseFact]
+    public Task PaymentTodayInCairo_PartialFullAndReplay()
+        => RunTest(async () =>
+        {
+            var cairoToday = ExpenseBusinessDate.Today(DateTime.UtcNow);
+            var expenseRequest = Expense(Guid.NewGuid());
+            expenseRequest.ExpenseDate = cairoToday;
+            var expense = await Execute(repo => repo.CreateAsync(expenseRequest));
+
+            var first = Payment(Guid.NewGuid(), 500m);
+            first.PaymentDateTime = cairoToday.ToDateTime(new TimeOnly(23, 59));
+            var partial = await Execute(repo =>
+                repo.AddPaymentAsync(expense.ExpenseId, first));
+            Assert.NotNull(partial);
+            Assert.Equal(500m, partial.TotalPaid);
+
+            var second = Payment(Guid.NewGuid(), 1000m);
+            second.PaymentDateTime = first.PaymentDateTime;
+            var paid = await Execute(repo =>
+                repo.AddPaymentAsync(expense.ExpenseId, second));
+            Assert.NotNull(paid);
+            Assert.Equal(1500m, paid.TotalPaid);
+            Assert.Equal(0m, paid.RemainingAmount);
+
+            var replay = await Execute(repo =>
+                repo.AddPaymentAsync(expense.ExpenseId, second));
+            Assert.NotNull(replay);
+            Assert.Equal(1500m, replay.TotalPaid);
+            await VerifyCounts(1, 2, 0, 3);
+        });
+
+    [ExpenseDatabaseFact]
+    public Task RejectsFutureAndBeforeExpenseDates()
+        => RunTest(async () =>
+        {
+            var cairoToday = ExpenseBusinessDate.Today(DateTime.UtcNow);
+            var expenseRequest = Expense(Guid.NewGuid());
+            expenseRequest.ExpenseDate = cairoToday;
+            var expense = await Execute(repo => repo.CreateAsync(expenseRequest));
+
+            foreach (var (date, message) in new[]
+            {
+                (cairoToday.AddDays(2), "Invalid payment date."),
+                (cairoToday.AddDays(-1), "Payment date cannot be before expense date.")
+            })
+            {
+                var request = Payment(Guid.NewGuid());
+                request.PaymentDateTime = date.ToDateTime(TimeOnly.MinValue);
+                var error = await Assert.ThrowsAsync<ExpenseException>(() =>
+                    Execute(repo => repo.AddPaymentAsync(expense.ExpenseId, request)));
+                Assert.Equal(400, error.StatusCode);
+                Assert.Equal(message, error.Message);
+            }
+
+            await VerifyCounts(1, 0, 0, 1);
+        });
+
+    [ExpenseDatabaseFact]
     public Task E03_PaymentReplay()
         => RunTest(async () =>
         {

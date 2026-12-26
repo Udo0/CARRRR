@@ -9,12 +9,18 @@ import type {
   ExpenseAllocationRequest,
 } from '../../src/api/expenses'
 
-function localDate() {
-  const now = new Date()
+// Match the business calendar even when CI itself runs in UTC.
+test.use({ timezoneId: 'Africa/Cairo' })
 
-  return new Date(
-    now.getTime() - now.getTimezoneOffset() * 60000
-  ).toISOString().slice(0, 10)
+function localDate() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type: string) => parts.find(p => p.type === type)!.value
+  return part('year') + '-' + part('month') + '-' + part('day')
 }
 
 const today = localDate()
@@ -699,6 +705,42 @@ test('EXP-08 records partial payment', async ({ page }) => {
     expenseCard(page, 'Synthetic maintenance')
   ).toBeVisible()
 })
+
+// The real repository's Cairo date validation is covered by backend tests.
+for (const language of ['en', 'ar'] as const) {
+  test('EXP-HOTFIX records today in ' + language, async ({ page }) => {
+    if (language === 'ar') {
+      await page.locator('header span[lang="ar"]').click()
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    }
+
+    const detailsLabel = language === 'ar' ? 'عرض التفاصيل' : 'View Details'
+    const addLabel = language === 'ar' ? 'إضافة دفعة' : 'Add Payment'
+    const saveLabel = language === 'ar' ? 'حفظ الدفعة' : 'Save Payment'
+
+    await page.getByRole('button', { name: detailsLabel, exact: true })
+      .locator('xpath=ancestor::div[@data-slot="card"][1]')
+      .filter({ hasText: 'Synthetic maintenance' })
+      .getByRole('button', { name: detailsLabel, exact: true }).click()
+    await dialog(page).getByRole('button', { name: addLabel, exact: true }).click()
+
+    await expect(dialog(page).locator('#expense-payment-date')).toHaveValue(today)
+    const requestPromise = page.waitForRequest(request =>
+      new URL(request.url()).pathname === '/api/expenses/9901/payments' &&
+      request.method() === 'POST'
+    )
+
+    await dialog(page).getByRole('button', { name: saveLabel, exact: true }).click()
+    const payload = (await requestPromise).postDataJSON() as ExpensePaymentRequest
+    expect(payload.paymentDateTime).toMatch(
+      new RegExp('^' + today + 'T[0-9]{2}:[0-9]{2}:[0-9]{2}$')
+    )
+    expect(payload.amount).toBe(3000)
+    await expect(dialog(page).getByText(
+      language === 'ar' ? 'مدفوع' : 'Paid', { exact: true }
+    )).toBeVisible()
+  })
+}
 
 test('EXP-09 records driver payment', async ({ page }) => {
   await openPayment(page)
