@@ -12,10 +12,10 @@ Use the portal support option to request routing to the relevant integration tea
 
 ## Proposed pilot
 
-1. Link readings to Vehicles.VehicleID. Start with an authorized operator opening the portal independently. Capture only vehicle ID, observation time with offset, verified total in integer piastres, source and operator. Keep owner credentials and document numbers out of imports, logs and alerts.
+1. Link readings to Vehicles.VehicleID. Start with an authorized operator opening the portal independently. Capture only vehicle ID, observation time with offset, verified comprehensive total in integer piastres, violation count, separate settlement total in integer piastres, source and operator. Keep owner credentials and document numbers out of imports, logs and alerts.
 2. Use a per-registration baseline. Reset on verified registration changes. Reject conflicting timestamps for review. Store failed attempts separately. Never interpret missing data as zero.
 3. In SQL Server serialize updates per registration and commit the reading, balance and pending alert together. Enforce one alert per accepted reading. Retry delivery by alert ID. Track overdue checks separately from balance increases.
-4. Let an authorized agent resolve once with a note, agent ID and timestamp. Verify incident dates against contract history manually. Net changes can hide fines offset by payments. No automatic charges.
+4. Let an authorized agent resolve once with a note, agent ID and timestamp. Verify incident dates against contract history manually. Create one review alert when either count or comprehensive total rises. Show both signed changes. A settlement-only change updates the snapshot silently. Never add settlement to the comprehensive total. Net changes in both indicators can still hide fines offset by payments. No automatic charges.
 5. Before scheduling at 04:00 Africa/Cairo, confirm provider authorization, quota, freshness, error handling and host scheduling. Validate against an authorized test vehicle before scaling.
 
 ## Offline verification
