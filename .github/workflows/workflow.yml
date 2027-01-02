@@ -109,7 +109,7 @@ jobs:
           export CARRR_TEST_SQL_CONNECTION="Server=127.0.0.1,1433;Database=CarrrDB_Test;User Id=sa;Password=$SQLCMDPASSWORD;Encrypt=True;TrustServerCertificate=True"
           echo "::add-mask::$CARRR_TEST_SQL_CONNECTION"
           export ConnectionStrings__CarrrDB="$CARRR_TEST_SQL_CONNECTION"
-          dotnet test Backend/Carrr.Tests/Carrr.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpenseIdempotencyIntegrationTests|FullyQualifiedName~ExpenseHttpIntegrationTests|FullyQualifiedName~ExpenseApiAuthenticationTests|FullyQualifiedName~ApiEnvironmentTests'
+          dotnet test Backend/Carrr.Tests/Carrr.Tests.csproj -c Release --filter 'FullyQualifiedName~TrafficMonitorTests|FullyQualifiedName~ExpenseIdempotencyIntegrationTests|FullyQualifiedName~ExpenseHttpIntegrationTests|FullyQualifiedName~ExpenseApiAuthenticationTests|FullyQualifiedName~ApiEnvironmentTests'
 
       - name: Build and start API
         run: |

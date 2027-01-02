@@ -4,4 +4,5 @@
   <Project Path="Carrr.Domain/Carrr.Domain.csproj" />
   <Project Path="Carrr.Infrastructure/Carrr.Infrastructure.csproj" />
   <Project Path="Carrr.Tests/Carrr.Tests.csproj" />
+  <Project Path="Carrr.TrafficMonitor/Carrr.TrafficMonitor.csproj" />
 </Solution>
