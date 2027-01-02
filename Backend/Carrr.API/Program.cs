@@ -1,3 +1,4 @@
+using Carrr.TrafficMonitor;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Carrr.Infrastructure.Persistence;
@@ -22,6 +23,13 @@ var connectionString =
 
 builder.Services.AddDbContext<CarrrDbContext>(options =>
     options.UseSqlServer(connectionString));
+
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddScoped(sp => new TrafficStore(
+    sp.GetRequiredService<CarrrDbContext>().Database, sp.GetRequiredService<TimeProvider>()));
+if (builder.Configuration.GetValue<bool>("Traffic:Enabled") &&
+    builder.Services.Any(service => service.ServiceType == typeof(ITrafficProvider)))
+    builder.Services.AddHostedService<TrafficWorker>();
 
 // Repositories
 builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();

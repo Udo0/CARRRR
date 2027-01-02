@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Carrr.TrafficMonitor/Carrr.TrafficMonitor.csproj" />
     <ProjectReference Include="..\Carrr.Application\Carrr.Application.csproj" />
     <ProjectReference Include="..\Carrr.Infrastructure\Carrr.Infrastructure.csproj" />
   </ItemGroup>
