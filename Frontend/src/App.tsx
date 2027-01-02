@@ -27,6 +27,7 @@ const ExpensesPage = lazy(() => import('./pages/ExpensesPage'))
 const DebtsPage = lazy(() => import('./pages/DebtsPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
+const TrafficPage = lazy(() => import('./pages/TrafficPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 function PageLoading() {
   return (
@@ -43,7 +44,6 @@ function PageLoading() {
 }
 
 
-  
 
 export default function App() {
   const [session, setSession] =
@@ -98,7 +98,7 @@ export default function App() {
         </Routes>
       ) : (
         <Suspense fallback={<PageLoading />}>
-          <MainLayout onLogout={handleLogout}>
+          <MainLayout onLogout={handleLogout} trafficEnabled={session.trafficEnabled}>
             <Suspense fallback={<PageLoading />}>
               <Routes>
                 <Route path="/dashboard" element={<DashboardPage />} />
@@ -111,6 +111,7 @@ export default function App() {
                 <Route path="/debts" element={<DebtsPage />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/reports" element={<ReportsPage />} />
+                {session.trafficEnabled && <Route path="/traffic" element={<TrafficPage />} />}
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>

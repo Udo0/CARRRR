@@ -35,6 +35,23 @@ public sealed class AlertRow
     public int CountChange => FineCount - PreviousCount;
 }
 
+public sealed class CheckRow
+{
+    public long CheckId { get; set; }
+    public int VehicleId { get; set; }
+    public required string Plate { get; set; }
+    public DateTimeOffset CheckedAt { get; set; }
+    public DateTimeOffset? ObservedAt { get; set; }
+    public int? FineCount { get; set; }
+    public long? Total { get; set; }
+    public long? Settlement { get; set; }
+    public required string Actor { get; set; }
+    public required string Status { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public string? ResolvedBy { get; set; }
+    public string? Notes { get; set; }
+}
+
 public sealed class TrafficStore(DatabaseFacade db, TimeProvider clock)
 {
     public async Task<Outcome> RecordAsync(Observation input, string actor, CancellationToken ct)
@@ -84,6 +101,24 @@ public sealed class TrafficStore(DatabaseFacade db, TimeProvider clock)
         await tx.CommitAsync(ct);
         return outcome;
     }
+
+    public Task<List<CheckRow>> ChecksAsync(long before, CancellationToken ct) =>
+        db.SqlQuery<CheckRow>($"""
+            SELECT TOP (100) c.CheckId,c.VehicleId,c.Plate,c.CheckedAt,c.ObservedAt,
+                c.FineCount,c.Total,c.Settlement,c.Actor,a.ResolvedAt,a.ResolvedBy,a.Notes,
+                CASE WHEN c.ObservedAt IS NULL THEN 'failed'
+                     WHEN a.CheckId IS NULL THEN 'recorded'
+                     WHEN a.ResolvedAt IS NULL THEN 'pending'
+                     ELSE 'resolved' END AS [Status]
+            FROM dbo.VehicleFineChecks c
+            LEFT JOIN dbo.VehicleFineAlerts a ON a.CheckId=c.CheckId
+            WHERE c.CheckId < {before}
+            ORDER BY c.CheckId DESC
+            """).ToListAsync(ct);
+
+    public Task<int> PendingCountAsync(CancellationToken ct) =>
+        db.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM dbo.VehicleFineAlerts WHERE ResolvedAt IS NULL")
+            .SingleAsync(ct);
 
     public Task<List<AlertRow>> PendingAsync(long after, CancellationToken ct) =>
         db.SqlQuery<AlertRow>($"""

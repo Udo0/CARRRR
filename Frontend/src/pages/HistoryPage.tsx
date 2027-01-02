@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
@@ -58,7 +59,11 @@ export default function HistoryPage() {
   const ft = useFleetText()
   const { i18n } = useTranslation()
   const [mode, setMode] = useState<Mode>('vehicle')
-  const [entityId, setEntityId] = useState('')
+  const [params] = useSearchParams()
+  const [entityId, setEntityId] = useState(() => {
+    const id = params.get('vehicleId') ?? ''
+    return /^[1-9]\d{0,9}$/.test(id) ? id : ''
+  })
   const [category, setCategory] =
     useState<Category | 'all'>('all')
   const [search, setSearch] = useState('')

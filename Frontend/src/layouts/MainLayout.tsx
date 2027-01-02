@@ -1,3 +1,4 @@
+import TrafficBell from '@/components/TrafficBell'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
@@ -10,6 +11,7 @@ import {
   FileText,
   CalendarDays,
   Wrench,
+  Bell,
   Wallet,
   History,
   ChartNoAxesCombined,
@@ -63,6 +65,7 @@ const navigation = [
     items: [
       { name: 'navigation.dailyRecords', path: '/daily-records', icon: CalendarDays },
       { name: 'navigation.expenses', path: '/expenses', icon: Wrench },
+      { name: 'navigation.traffic', path: '/traffic', icon: Bell },
       { name: 'mainLayout.driverDebts', path: '/debts', icon: Wallet },
     ],
   },
@@ -77,11 +80,12 @@ const navigation = [
 ]
 
 interface Props {
+  trafficEnabled?: boolean
   children: ReactNode
   onLogout: () => void
 }
 
-function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
+function CarrrSidebar({ onLogout, trafficEnabled }: Omit<Props, 'children'>) {
   const { t, i18n } = useTranslation()
   const isArabic = i18n.resolvedLanguage === 'ar'
   const location = useLocation()
@@ -117,6 +121,7 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map(item => {
+                  if (item.path === '/traffic' && !trafficEnabled) return null
                   const Icon = item.icon
                   const active = location.pathname === item.path
 
@@ -174,7 +179,7 @@ function CarrrSidebar({ onLogout }: Pick<Props, 'onLogout'>) {
   )
 }
 
-function CarrrHeader({ onLogout }: Pick<Props, 'onLogout'>) {
+function CarrrHeader({ onLogout, trafficEnabled }: Omit<Props, 'children'>) {
   const { t } = useTranslation()
   const location = useLocation()
 
@@ -193,6 +198,7 @@ function CarrrHeader({ onLogout }: Pick<Props, 'onLogout'>) {
       </div>
 
       <div className="flex items-center gap-2">
+        {trafficEnabled && <TrafficBell />}
         <LanguageSwitcher />
 
         {import.meta.env.DEV && (
@@ -215,15 +221,16 @@ function CarrrHeader({ onLogout }: Pick<Props, 'onLogout'>) {
 
 export default function MainLayout({
   children,
+  trafficEnabled,
   onLogout,
 }: Props) {
   return (
     <TooltipProvider>
       <SidebarProvider>
-        <CarrrSidebar onLogout={onLogout} />
+        <CarrrSidebar onLogout={onLogout} trafficEnabled={trafficEnabled} />
 
         <SidebarInset className="min-w-0 max-md:pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
-          <CarrrHeader onLogout={onLogout} />
+          <CarrrHeader onLogout={onLogout} trafficEnabled={trafficEnabled} />
 
           <div className="min-w-0 flex-1 py-4 pl-[calc(1rem+env(safe-area-inset-left,0px))] pr-[calc(1rem+env(safe-area-inset-right,0px))] md:pt-6 md:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] md:pl-[calc(1.5rem+env(safe-area-inset-left,0px))] md:pr-[calc(1.5rem+env(safe-area-inset-right,0px))]">
             {children}

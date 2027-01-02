@@ -1,4 +1,5 @@
 export interface LoginResponse {
+  trafficEnabled?: boolean
   token: string
   tokenType: string
   expiresAt: string

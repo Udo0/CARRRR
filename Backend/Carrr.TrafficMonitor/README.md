@@ -3,6 +3,8 @@
 Off by default. Use an isolated CarrrDB_Test, apply Database/Migrations/TrafficMonitor.sql in that database, and set Traffic__Enabled=true on the test API. No provider is registered. The API uses the existing Owner JWT and does not provision staff accounts.
 
 - POST /api/traffic/observations accepts a verified snapshot. Use an existing synthetic vehicle ID and exact plate. Money is in integer piastres. Use the original observation timestamp with offset on retries.
+- GET /api/traffic/alerts/count returns the number of pending alerts for the header bell.
+- GET /api/traffic/checks lists the latest 100 attempts. Pass before with the last check ID to page backwards. Failed checks have null amounts.
 - GET /api/traffic/alerts?after=0 lists up to 100 pending increases. Use the last checkId for the next page. Start from zero on refresh.
 - POST /api/traffic/alerts/{checkId}/resolve accepts {"notes":"Reviewed"} once. Review incident dates against contract history first. Never enter identity documents in notes.
 

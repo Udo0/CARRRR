@@ -89,8 +89,14 @@ public class TrafficMonitorTests
         var alert = Assert.Single(await store.PendingAsync(0, ct), a => a.VehicleId == id);
         Assert.Equal(-10000L, alert.Difference);
         Assert.Equal(1, alert.CountChange);
+        Assert.True(await store.PendingCountAsync(ct) > 0);
         Assert.True(await store.ResolveAsync(alert.CheckId, "test", "Reviewed", ct));
         Assert.False(await store.ResolveAsync(alert.CheckId, "other", "Overwrite", ct));
+        var checks = (await store.ChecksAsync(long.MaxValue, ct)).Where(x => x.VehicleId == id).ToList();
+        Assert.Equal(new[] { "resolved", "failed", "recorded" }, checks.Select(x => x.Status));
+        Assert.Equal("test", checks[0].ResolvedBy);
+        Assert.Equal("Reviewed", checks[0].Notes);
+        Assert.Null(checks[1].Total);
         Assert.DoesNotContain(await store.PendingAsync(0, ct), a => a.VehicleId == id);
     }
 }

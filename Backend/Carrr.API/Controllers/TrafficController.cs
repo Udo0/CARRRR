@@ -28,6 +28,20 @@ public sealed class TrafficController(TrafficStore store, IConfiguration config)
         };
     }
 
+    [HttpGet("checks")]
+    public async Task<IActionResult> Checks(CancellationToken ct, [FromQuery] long before = long.MaxValue)
+    {
+        if (Actor is null) return NotFound();
+        return Ok(await store.ChecksAsync(before, ct));
+    }
+
+    [HttpGet("alerts/count")]
+    public async Task<IActionResult> CountPending(CancellationToken ct)
+    {
+        if (Actor is null) return NotFound();
+        return Ok(await store.PendingCountAsync(ct));
+    }
+
     [HttpGet("alerts")]
     public async Task<IActionResult> Pending(CancellationToken ct, [FromQuery] long after = 0)
     {

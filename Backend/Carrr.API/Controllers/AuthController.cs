@@ -75,6 +75,7 @@ public sealed class AuthController : ControllerBase
             token = new JwtSecurityTokenHandler().WriteToken(token),
             tokenType = "Bearer",
             expiresAt = expires,
+            trafficEnabled = _configuration.GetValue<bool>("Traffic:Enabled"),
             role = "Owner"
         });
     }
